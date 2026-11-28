@@ -403,8 +403,7 @@ proc addFullscreenPresentationEffect(
 ) =
   ## `present` hands the window to River as fullscreen; an unfocused fullscreen
   ## window keeps `informed` so the app stays fullscreen in its layout slot.
-  let informed = informed or present
-  if effects.hasFullscreenEffect(win.id, present, informed):
+  if effects.hasFullscreenEffect(win.id, present, informed or present):
     return
   effects.addSetFullscreenEffect(
     win.id, present, if present: win.fullscreenOutput else: 0'u32, informed
