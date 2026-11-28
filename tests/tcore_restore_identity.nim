@@ -480,3 +480,37 @@ suite "Core Runtime Logic: restore identity":
     check columnOf(2) != columnOf(3)
     check columnOf(4) != columnOf(3)
     check columnOf(4) != columnOf(2)
+
+  test "Partial live restore leaves no empty columns":
+    var model = cameraModel()
+    model.seedCameraWindows(1)
+    model.applyMsg(Msg(kind: MsgKind.CmdFocusTag, focusTag: 2))
+    for id in 2'u32 .. 6'u32:
+      model.applyMsg(
+        Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "app", title: $id)
+      )
+    model.focusExternal(6)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFloating))
+    let restore = parseLiveRestoreJson(model.liveRestoreJson()).get()
+
+    var restored = cameraModel()
+    restored.applyMsg(
+      Msg(kind: MsgKind.WlOutputDimensions, outputId: 0, width: 1000, height: 700)
+    )
+    restored.applyLiveRestore(restore.pendingRestoreState())
+    # Windows 2 and 4 never come back; the floating one returns first.
+    for id in [6'u32, 5'u32, 3'u32]:
+      restored.applyMsg(
+        Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "app", title: $id)
+      )
+    let tagId = restored.tagForSlot(2)
+    proc columnIndexOf(id: uint32): uint32 =
+      let placement = restored.placementForWindowOnTag(
+        tagId, restored.windowForExternal(ExternalWindowId(id))
+      )
+      restored.columnIndexForTag(tagId, placement.get().columnId)
+
+    check restored.columnCountForTag(tagId) == 3
+    check columnIndexOf(3) == 1
+    check columnIndexOf(5) == 2
+    check columnIndexOf(6) == 3

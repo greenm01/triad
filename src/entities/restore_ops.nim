@@ -18,6 +18,7 @@ proc loadRestoreState*(model: var Model, state: PendingRestoreState): bool =
   model.restoreFocusHistory = state.focusHistory
   model.restoreWorkspaceHistory = state.workspaceHistory
   model.restoreResolvedWindows = initTable[ExternalWindowId, WindowId]()
+  model.restoreColumnIds = initTable[(TagId, int), ColumnId]()
   model.restoreSwallowedBy = state.swallowedBy
   model.restoreSwallowing = state.swallowing
   true

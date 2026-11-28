@@ -1,6 +1,6 @@
 import std/[sets, tables]
 import entity_manager
-import ../types/model
+import ../types/[core, model]
 
 proc compactSeq*[T](items: seq[T]): seq[T] =
   result = newSeqOfCap[T](items.len)
@@ -100,6 +100,7 @@ proc compactModelMemory*(model: var Model) =
   model.restoreFocusHistory = model.restoreFocusHistory.compactSeq()
   model.restoreWorkspaceHistory = model.restoreWorkspaceHistory.compactSeq()
   model.restoreResolvedWindows.compactTable()
+  model.restoreColumnIds.compactTable()
   model.restoreSwallowedBy.compactTable()
   model.restoreSwallowing.compactTable()
 

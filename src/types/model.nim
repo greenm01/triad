@@ -703,6 +703,8 @@ type
     restoreFocusHistory*: seq[ExternalWindowId]
     restoreWorkspaceHistory*: seq[uint32]
     restoreResolvedWindows*: Table[ExternalWindowId, WindowId]
+    restoreColumnIds*: Table[(TagId, int), ColumnId]
+      ## Model column made for each restored column index, per tag.
     restoreSwallowedBy*: Table[ExternalWindowId, ExternalWindowId]
     restoreSwallowing*: Table[ExternalWindowId, ExternalWindowId]
     layoutCycle*: seq[LayoutMode]

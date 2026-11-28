@@ -229,29 +229,29 @@ proc materializeRestoredTarget(model: var Model, slot: uint32): TagId =
 proc ensureRestoredColumn(
     model: var Model, tagId: TagId, restoredTag: RestoredTagData, colIdx: int
 ): ColumnId =
-  while model.columnCountForTag(tagId) <= colIdx:
-    let columnCount = model.columnCountForTag(tagId)
-    let width =
-      if columnCount < restoredTag.columns.len:
-        restoredTag.columns[columnCount].widthProportion
-      else:
-        model.defaultColumnWidth()
-    let fullWidth =
-      columnCount < restoredTag.columns.len and
-      restoredTag.columns[columnCount].isFullWidth
-    let scrollerSingle =
-      if columnCount < restoredTag.columns.len:
-        restoredTag.columns[columnCount].scrollerSingleProportion
-      else:
-        0.0'f32
-    discard model.addColumn(tagId, width, fullWidth, scrollerSingle)
-  result = model.columnAt(tagId, colIdx)
-  if colIdx < restoredTag.columns.len:
-    discard model.setColumnWidth(result, restoredTag.columns[colIdx].widthProportion)
-    discard model.setColumnFullWidth(result, restoredTag.columns[colIdx].isFullWidth)
-    discard model.setColumnScrollerSingleProportion(
-      result, restoredTag.columns[colIdx].scrollerSingleProportion
-    )
+  ## Restored columns are created only when a window comes back to them, in
+  ## their saved order, so a column whose windows never return leaves no
+  ## empty column behind.
+  let known = model.restoreColumnIds.getOrDefault((tagId, colIdx), NullColumnId)
+  if known != NullColumnId and model.columnIndexForTag(tagId, known) != 0:
+    return known
+  # Go before the first restored column that was saved after this one.
+  var index = model.columnCountForTag(tagId)
+  for key, columnId in model.restoreColumnIds.pairs:
+    if key[0] == tagId and key[1] > colIdx:
+      let position = int(model.columnIndexForTag(tagId, columnId))
+      if position != 0:
+        index = min(index, position - 1)
+  result =
+    if colIdx < restoredTag.columns.len:
+      let saved = restoredTag.columns[colIdx]
+      model.insertColumn(
+        tagId, index, saved.widthProportion, saved.isFullWidth,
+        saved.scrollerSingleProportion,
+      )
+    else:
+      model.insertColumn(tagId, index, model.defaultColumnWidth())
+  model.restoreColumnIds[(tagId, colIdx)] = result
 
 proc placeRestoredWindow(
     model: var Model,
@@ -278,12 +278,13 @@ proc placeRestoredWindow(
         inserted = true
         break
     if not inserted:
-      # Restored columns are matched by position, so a window that was in none
-      # of them (a floating window) goes after all of them. Appending it
-      # before they exist would hand its column to a later restored window.
-      if restoredTag.columns.len > 0:
-        discard model.ensureRestoredColumn(tagId, restoredTag, restoredTag.columns.high)
-      discard model.addPlacedWindowColumn(tagId, winId)
+      # A window that was in none of the saved columns (a floating window)
+      # gets a column of its own after all of them.
+      var colIdx = restoredTag.columns.len
+      while model.restoreColumnIds.hasKey((tagId, colIdx)):
+        inc colIdx
+      let columnId = model.ensureRestoredColumn(tagId, restoredTag, colIdx)
+      discard model.moveWindowToColumn(tagId, winId, columnId, 0)
     discard
       model.restoreWindowFramePlacement(tagId, restoredTag, restoredExternalId, winId)
     discard
