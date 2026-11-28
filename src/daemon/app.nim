@@ -1096,6 +1096,18 @@ proc main*(): int =
         failCli("event stream failed: " & e.msg)
       return
 
+    if cmdPart == "spawn":
+      if args.len < 3:
+        failCli("usage: triad msg spawn <argv...>")
+      try:
+        let reply =
+          waitFor sendIpcRequest(triadSocketPath(), spawnRequestPayload(args[2 ..^ 1]))
+        if not reply.contains("\"Ok\""):
+          failCli("spawn failed: " & reply)
+      except CatchableError as e:
+        failCli("socket request failed: " & e.msg)
+      return
+
     var cmd = ""
     for i in 1 ..< args.len:
       if i > 1:

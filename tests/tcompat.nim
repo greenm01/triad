@@ -909,6 +909,12 @@ suite "Shell compatibility contracts":
     let stream = parseJson(nativeEventStreamPayload(@["layout"]))
     check stream["triad"]["request"].getStr() == "event-stream"
     check stream["triad"]["events"][0].getStr() == "layout"
+    let spawn = handleNiriRequest(
+      spawnRequestPayload(["sh", "-lc", "command -v x && x"]), ShellSnapshot()
+    )
+    check spawn.handled
+    require spawn.messages.len == 1
+    check spawn.messages[0].spawnCommand == @["sh", "-lc", "command -v x && x"]
     let windowStream = parseJson(nativeEventStreamPayload(@["window"]))
     check windowStream["triad"]["events"][0].getStr() == "window"
     let captureStream = parseJson(nativeEventStreamPayload(@["capture"]))

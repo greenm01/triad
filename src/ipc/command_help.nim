@@ -215,12 +215,11 @@ proc specialCommand*(name: string): Option[SpecialMsgCommand] =
   none(SpecialMsgCommand)
 
 proc commandSpecJson*(id: CommandId): JsonNode =
-  result =
-    %*{
-      "name": commandName(id),
-      "usage": commandUsage(id),
-      "arg_shape": commandArgShape(id).argShapeId(),
-    }
+  result = %*{
+    "name": commandName(id),
+    "usage": commandUsage(id),
+    "arg_shape": commandArgShape(id).argShapeId(),
+  }
   let aliases = newJArray()
   for alias in commandAliases(id):
     aliases.add(%alias)
@@ -269,9 +268,7 @@ proc renderMsgHelp*(name = ""): string =
         aliases.add(alias)
       if aliases.len > 0:
         result.add("Aliases: " & aliases.join(", ") & "\n")
-      result.add(
-        "Argument shape: " & commandArgShape(commandId).argShapeId() & "\n"
-      )
+      result.add("Argument shape: " & commandArgShape(commandId).argShapeId() & "\n")
       return
     let special = specialCommand(name)
     if special.isSome:
@@ -281,8 +278,7 @@ proc renderMsgHelp*(name = ""): string =
       return
     return "Unknown triad msg command: " & name & "\n"
 
-  result =
-    """
+  result = """
 Usage:
   triad msg <command> [arguments]
   triad msg help [command]
@@ -364,6 +360,11 @@ proc triadMsgRequestPayload*(cmd: string): Option[string] =
     some(triadRequestPayload("switch-layout"))
   else:
     none(string)
+
+proc spawnRequestPayload*(argv: openArray[string]): string =
+  ## A spawn request that keeps each argument whole. The text form splits on
+  ## whitespace, which breaks arguments such as `sh -c "a b"`.
+  $(%*{"Action": {"Spawn": {"command": @argv}}})
 
 proc nativeEventStreamPayload*(events: seq[string]): string =
   let eventList =
