@@ -64,7 +64,8 @@ type
       endSeat*: pointer
     of EffectKind.EffSetFullscreen:
       fsWinId*: uint32
-      isFullscreen*: bool
+      isFullscreen*: bool ## River shows the window fullscreen on fsOutputId.
+      fsInformed*: bool ## The app is told it is fullscreen.
       fsOutputId*: uint32
     of EffectKind.EffSetMaximized:
       maxWinId*: uint32

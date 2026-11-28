@@ -50,6 +50,7 @@ type
     floatingGeom*: Rect
     parentAutoFloating*: bool
     manualFloatingPosition*: bool
+    returnToFloating*: bool ## Float again when fullscreen or maximize ends.
     admissionState*: WindowAdmissionState
     focusAfterAdmission*: bool
     keyboardShortcutsInhibit*: bool
@@ -371,6 +372,7 @@ type
     fullscreenOutput*: ExternalOutputId
     floatingGeom*: Rect
     manualFloatingPosition*: bool
+    returnToFloating*: bool ## Float again when fullscreen or maximize ends.
     isTerminal*: bool
     allowSwallow*: bool
     actualW*, actualH*: int32

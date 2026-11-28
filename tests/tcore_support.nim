@@ -123,6 +123,23 @@ proc instructionGeom*(model: Model, id: uint32): Rect =
       return instr.geom
   Rect()
 
+proc settledGeom*(model: var Model, id: uint32): Rect =
+  ## The window's geometry once the active view has finished scrolling.
+  discard model.layoutInstructions()
+  let tag = model.tagData(model.activeTag).get()
+  discard model.setTagViewportCurrent(
+    model.activeTag, tag.targetViewportXOffset, tag.targetViewportYOffset
+  )
+  model.instructionGeom(id)
+
+proc hasInformedFullscreenEffect*(
+    effects: seq[Effect], id: uint32, presented, informed: bool
+): bool =
+  effects.anyIt(
+    it.kind == EffectKind.EffSetFullscreen and uint32(it.fsWinId) == id and
+      it.isFullscreen == presented and it.fsInformed == informed
+  )
+
 proc rectCenter*(rect: Rect): tuple[x, y: int32] =
   (rect.x + rect.w div 2, rect.y + rect.h div 2)
 

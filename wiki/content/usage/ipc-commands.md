@@ -94,14 +94,29 @@ From bottom to top:
 2. Floating windows, most recently focused on top.
 3. The visible scratchpad.
 4. A fullscreen window that has focus. It covers floating windows; once it
-   loses focus it drops back to its own layer. A floating window can go
-   fullscreen too; when it loses focus it returns to its floating size.
+   loses focus it drops back to its own layer.
 5. Windows a window rule marks as overlay or unmanaged global.
 6. The overview highlight and the window you are dragging.
 
 Both kinds of maximize, `toggle-maximized` (maximize to edges) and
 `maximize-column` (full-width column), stay in the tiled layer. Only
 fullscreen covers floating windows.
+
+### Fullscreen and maximize
+
+In the scroller layouts a fullscreen or maximized-to-edges window is a
+screen-sized column in the strip. It keeps that size when you focus another
+column, so you can scroll past it and back. Focusing it lines the view up with
+the screen edges. A fullscreen window covers the bar only while it, one of its
+dialogs, or a floating window above it has focus.
+
+In the other layouts a fullscreen window covers its workspace. Focusing a
+floating window keeps it fullscreen underneath; focusing another tiled window
+ends its fullscreen.
+
+A floating window that goes fullscreen or maximizes to edges moves into the
+tiled layout, and floats again at its old size and position when it leaves
+fullscreen or maximize.
 
 Child windows such as dialogs stay above their parent. While a dialog has
 focus, its parent keeps its place, so a fullscreen app stays on top while you

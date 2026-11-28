@@ -235,6 +235,7 @@ proc setWindowCreatedState*(
         current.manualFloatingPosition
       else:
         manualFloatingPosition,
+    returnToFloating: preserveRuntimeState and current.returnToFloating,
     admissionState: admissionState,
     focusAfterAdmission: focusAfterAdmission,
     parentExternalId: parentExternalId,
@@ -316,6 +317,7 @@ proc preserveWindowRuntimeAttributes*(
       current.floatingGeom == source.floatingGeom and
       current.parentAutoFloating == source.parentAutoFloating and
       current.manualFloatingPosition == source.manualFloatingPosition and
+      current.returnToFloating == source.returnToFloating and
       current.parentExternalId == source.parentExternalId and
       current.keyboardShortcutsInhibit == source.keyboardShortcutsInhibit and
       current.keyboardShortcutsInhibitBypass == source.keyboardShortcutsInhibitBypass and
@@ -357,6 +359,7 @@ proc preserveWindowRuntimeAttributes*(
   win.floatingGeom = source.floatingGeom
   win.parentAutoFloating = source.parentAutoFloating
   win.manualFloatingPosition = source.manualFloatingPosition
+  win.returnToFloating = source.returnToFloating
   win.parentExternalId = source.parentExternalId
   win.keyboardShortcutsInhibit = source.keyboardShortcutsInhibit
   win.keyboardShortcutsInhibitBypass = source.keyboardShortcutsInhibitBypass
@@ -469,6 +472,7 @@ proc setWindowRestoredState*(
     restored.isFloating or restored.isUnmanagedGlobal
   model.windows.mEntity(winId).parentAutoFloating = false
   model.windows.mEntity(winId).manualFloatingPosition = restored.manualFloatingPosition
+  model.windows.mEntity(winId).returnToFloating = restored.returnToFloating
   model.windows.mEntity(winId).admissionState = WindowAdmissionState.Admitted
   model.windows.mEntity(winId).focusAfterAdmission = false
   model.windows.mEntity(winId).isFullscreen =
@@ -558,6 +562,15 @@ proc setWindowFloating*(
   discard model.syncWindowFrameSubstrateForFloating(winId, floating)
   true
 
+proc setWindowReturnToFloating*(
+    model: var Model, winId: WindowId, returnToFloating: bool
+): bool =
+  if model.windows.entity(winId).isNone or
+      model.windows.entity(winId).get().returnToFloating == returnToFloating:
+    return false
+  model.windows.mEntity(winId).returnToFloating = returnToFloating
+  true
+
 proc setWindowFloatingGeom*(
     model: var Model, winId: WindowId, floatingGeom: Rect
 ): bool =
@@ -574,6 +587,20 @@ proc setWindowManualFloatingGeom*(
     return false
   model.windows.mEntity(winId).manualFloatingPosition = true
   true
+
+proc returnToFloatingIfDone*(model: var Model, winId: WindowId): bool =
+  ## Float a window again at its remembered geometry once it has left both
+  ## fullscreen and maximize, if it was floating when it entered them.
+  let win = model.windows.entity(winId)
+  if win.isNone or not win.get().returnToFloating or win.get().isFullscreen or
+      win.get().isMaximized:
+    return false
+  let geom = win.get().floatingGeom
+  let manual = win.get().manualFloatingPosition
+  result = model.setWindowFloating(winId, true, geom)
+  if manual:
+    discard model.setWindowManualFloatingGeom(winId, geom)
+  discard model.setWindowReturnToFloating(winId, false)
 
 proc setWindowAdmission*(
     model: var Model,

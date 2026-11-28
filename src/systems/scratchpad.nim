@@ -31,6 +31,7 @@ proc showScratchpad*(model: var Model, winId: WindowId): bool =
     return false
   discard model.setWindowMinimized(winId, false)
   discard model.setWindowMaximized(winId, false)
+  discard model.returnToFloatingIfDone(winId)
   discard model.showScratchpadRef(winId)
   discard model.recordFocus(winId)
   true

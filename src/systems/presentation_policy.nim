@@ -55,23 +55,8 @@ proc windowInFullWidthColumn*(snapshot: ShellSnapshot, win: ShellWindow): bool =
       return true
   false
 
-proc effectiveMaximized*(
-    snapshot: ShellSnapshot, win: ShellWindow, focusedId: uint32
-): bool =
-  if not win.isMaximized or win.isMinimized or win.isFloating:
-    return false
-  if snapshot.overviewActive or not snapshot.windowLayoutSupportsMaximize(win) or
-      snapshot.windowInFullWidthColumn(win):
-    return false
-
-  let focusedWin = snapshot.windowById(focusedId)
-  let overlayFocus =
-    (focusedId != 0'u32 and focusedId == snapshot.activeScratchpadWindow) or
-    (focusedWin.isSome and (focusedWin.get().isFloating or focusedWin.get().isOverlay))
-  if overlayFocus:
-    let root = snapshot.popupRoot(focusedId)
-    if root != focusedId:
-      return win.id == root
-    return snapshot.windowOnActiveWorkspace(win)
-  else:
-    win.id == focusedId
+proc effectiveMaximized*(snapshot: ShellSnapshot, win: ShellWindow): bool =
+  ## A maximized window keeps its edge-to-edge column whether or not it has focus.
+  win.isMaximized and not win.isMinimized and not win.isFloating and
+    not snapshot.overviewActive and snapshot.windowLayoutSupportsMaximize(win) and
+    not snapshot.windowInFullWidthColumn(win)

@@ -356,7 +356,7 @@ suite "Core Runtime Logic: presentation overview":
 
     check model.snapshotWindow(2).isMaximized
     check effects.hasMaximizedEffect(2, true)
-    check model.instructionGeom(2) == screen
+    check model.settledGeom(2) == screen
 
   test "Non-scroller layouts do not present maximized windows":
     var model = cameraModel()
@@ -439,8 +439,9 @@ suite "Core Runtime Logic: presentation overview":
       Msg(kind: MsgKind.WlWindowMaximizeRequested, maximizeRequestId: 2)
     )
 
+    # An unfocused maximized window stays maximized.
     check model.snapshotWindow(1).isMaximized
-    check firstMaxEffects.hasMaximizedEffect(1, false)
+    check firstMaxEffects.hasMaximizedEffect(1, true)
     check secondMaxEffects.hasMaximizedEffect(2, true)
 
     let popupEffects = model.updateModel(
@@ -452,9 +453,10 @@ suite "Core Runtime Logic: presentation overview":
 
     check not popupEffects.hasMaximizedEffect(1, false)
     check not popupEffects.hasMaximizedEffect(2, false)
-    check popupEffects.hasMaximizedEffect(1, true)
-    check model.instructionGeom(1) == screen
-    check model.instructionGeom(2) == screen
+    for id in [1'u32, 2'u32]:
+      let geom = model.settledGeom(id)
+      check geom.w == screen.w
+      check geom.h == screen.h
     check model.instructionGeom(3).w > 0
     check model.focusedWindowId() == 3
 
@@ -525,7 +527,7 @@ suite "Core Runtime Logic: presentation overview":
     let parentGeom = model.instructionGeom(3)
     let popupGeom = model.instructionGeom(4)
 
-    check popupEffects.hasMaximizedEffect(1, false)
+    check not popupEffects.hasMaximizedEffect(1, false)
     check model.snapshotWindow(1).isMaximized
     check model.instructionGeom(1) != screen
     check parentGeom != screen
@@ -554,12 +556,12 @@ suite "Core Runtime Logic: presentation overview":
       )
     )
     let screen = model.primaryScreen()
+    check model.settledGeom(3) == screen
     let popupGeom = model.instructionGeom(4)
 
-    check popupEffects.hasMaximizedEffect(1, false)
+    check not popupEffects.hasMaximizedEffect(1, false)
     check not popupEffects.hasMaximizedEffect(3, false)
     check model.instructionGeom(1) != screen
-    check model.instructionGeom(3) == screen
     check popupGeom.w > 0
     check model.focusedWindowId() == 4
 
@@ -594,7 +596,9 @@ suite "Core Runtime Logic: presentation overview":
     let screen = model.primaryScreen()
 
     check not popupEffects.hasFullscreenEffect(2, false)
-    check model.instructionGeom(2) == screen
+    # River presents it; the strip keeps it screen-sized underneath.
+    let geom2 = model.settledGeom(2)
+    check geom2.w == screen.w and geom2.h == screen.h
     check model.instructionGeom(3).w > 0
     check model.focusedWindowId() == 3
 
@@ -631,7 +635,9 @@ suite "Core Runtime Logic: presentation overview":
       .windowData(model.windowForExternal(ExternalWindowId(3)))
       .get().isFloating
     check not overlayEffects.hasFullscreenEffect(2, false)
-    check model.instructionGeom(2) == screen
+    # River presents it; the strip keeps it screen-sized underneath.
+    let geom2 = model.settledGeom(2)
+    check geom2.w == screen.w and geom2.h == screen.h
     check model.instructionGeom(3).w > 0
     check model.focusedWindowId() == 3
 

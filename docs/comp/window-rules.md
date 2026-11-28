@@ -90,7 +90,7 @@ layout family.
 | Opening | `open-on-workspace` | Open matching window on a named workspace | `default-workspace <n>` | Pass | Triad uses numeric workspace slots. |
 | Opening | Multi-workspace placement | Mango-style multi-tag opening placement | `default-workspaces <n>...` | Pass | Triad places one window on multiple workspace tags using normal per-tag placement rows. The first target is the primary snapshot/focus target. |
 | Opening | Sticky/global workspace placement | Mango-style global window placement | `open-on-all-workspaces #true/#false` | Pass | Matching top-level windows are marked sticky and synced to every materialized workspace. Sticky-only occupancy does not pin dynamic workspaces; scratchpad clears sticky state. Parented dialogs/tools ignore sticky unless `parented-role "plain"` is set. |
-| Opening | Managed overlay stacking | Mango-style overlay/top-layer placement | `open-overlay #true/#false` | Pass | Matching managed windows stay above normal managed windows without becoming floating, sticky, scratchpad, or unmanaged. Focused overlays preserve backing fullscreen/maximized presentation. |
+| Opening | Managed overlay stacking | Mango-style overlay/top-layer placement | `open-overlay #true/#false` | Pass | Matching managed windows stay above normal managed windows without becoming floating, sticky, scratchpad, or unmanaged. Focused overlays keep a backing fullscreen window presented. |
 | Opening | `open-maximized` | Open matching window maximized | `open-maximized #true/#false` | Pass | Maps to full-width column in scroller layouts, not client-visible maximize. |
 | Opening | `open-maximized-to-edges` | Open matching window maximized to edges | `open-maximized-to-edges #true/#false` | Pass | Uses Triad's client-visible maximized state. |
 | Opening | `open-fullscreen` | Open matching window fullscreen | `open-fullscreen #true/#false` | Pass | Fullscreen wins over other opening presentation states. |
@@ -209,8 +209,8 @@ substrate-backed rule end to end over adding parser-only rule fields.
   dynamic pruning, and lose sticky state when moved to scratchpad.
 - `open-overlay` is a managed stacking rule. It does not imply floating,
   sticky, scratchpad, unmanaged-global, or layer-shell behavior; it only keeps
-  matching windows above normal managed windows and preserves backing
-  fullscreen/maximized presentation while focused.
+  matching windows above normal managed windows and keeps a backing
+  fullscreen window presented while focused.
 - `open-unmanaged-global` is an unmanaged-like global rule for desktop pets,
   camera previews, and similar windows. Triad keeps the surface River-managed,
   but excludes it from workspace placement, focus traversal, overview previews,

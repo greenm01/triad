@@ -929,7 +929,7 @@ suite "Core Runtime Logic: shell snapshot ipc":
     ]}
   ],
   "windows": [
-    {"id": 10, "tag_id": 2, "app_id": "term", "manual_floating_position": true},
+    {"id": 10, "tag_id": 2, "app_id": "term", "manual_floating_position": true, "return_to_floating": true},
     {"id": 11, "tag_id": 2, "app_id": "old-term"}
   ]
 }
@@ -946,6 +946,8 @@ suite "Core Runtime Logic: shell snapshot ipc":
     check native.get().windows[10].appId == "term"
     check native.get().windows[10].manualFloatingPosition
     check not native.get().windows[11].manualFloatingPosition
+    check native.get().windows[10].returnToFloating
+    check not native.get().windows[11].returnToFloating
 
     let invalid = parseLiveRestoreJson("""{"workspaces":[{"id":1}]}""")
     check invalid.isNone

@@ -1241,27 +1241,28 @@ suite "Core Runtime Logic: window movement":
     model.sortStackIds(ids)
     check model.stackOrder(ids) == @[2'u32, 1'u32, 3'u32]
 
-  test "Fullscreen floating window fills the screen while it or its dialog has focus":
+  test "Fullscreen floating window tiles until it leaves fullscreen":
     var model = configuredModel()
     model.setupSideBySideOutputs()
     for id in 1'u32 .. 2'u32:
       model.applyMsg(
         Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "app", title: $id)
       )
+    let floatingGeom = Rect(x: 100, y: 100, w: 400, h: 300)
     check model.setWindowFloating(
-      model.windowForExternal(ExternalWindowId(2)),
-      true,
-      Rect(x: 100, y: 100, w: 400, h: 300),
+      model.windowForExternal(ExternalWindowId(2)), true, floatingGeom
     )
     model.focusExternal(2)
     let screen = model.primaryScreen()
     let effects = model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
     check model.modelWindow(2).isFullscreen
-    check effects.anyIt(
-      it.kind == EffectKind.EffSetFullscreen and it.fsWinId == 2 and it.isFullscreen
-    )
-    check model.instructionGeom(2) == screen
+    check not model.modelWindow(2).isFloating
+    check model.modelWindow(2).returnToFloating
+    check model.restoreWindowJson(2)["return_to_floating"].getBool()
+    check effects.hasInformedFullscreenEffect(2, presented = true, informed = true)
+    check model.settledGeom(2) == screen
 
+    # A dialog keeps its fullscreen parent presented.
     model.applyMsg(
       Msg(
         kind: MsgKind.WlWindowCreated,
@@ -1272,10 +1273,85 @@ suite "Core Runtime Logic: window movement":
       )
     )
     check model.focusedWindowId() == 3
-    check model.instructionGeom(2) == screen
+    check model.settledGeom(2) == screen
+
+    # Unfocused, it stays fullscreen and screen-sized in the strip.
+    let blurEffects =
+      model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 1))
+    check model.modelWindow(2).isFullscreen
+    check blurEffects.hasInformedFullscreenEffect(2, presented = false, informed = true)
+    let unfocusedGeom = model.settledGeom(2)
+    check unfocusedGeom.w == screen.w
+    check unfocusedGeom.h == screen.h
+
+    model.applyMsg(Msg(kind: MsgKind.WlWindowDestroyed, destroyedId: 3))
+    model.focusExternal(2)
+    check model.focusedWindowId() == 2
+    let exitEffects = model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    check exitEffects.hasInformedFullscreenEffect(
+      2, presented = false, informed = false
+    )
+    check model.modelWindow(2).isFloating
+    check not model.modelWindow(2).returnToFloating
+    check model.settledGeom(2) == floatingGeom
+
+  test "Fullscreen column keeps its size when focus moves away":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    let screen = model.primaryScreen()
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    check model.settledGeom(2) == screen
+
+    model.focusExternal(3)
+    check model.modelWindow(2).isFullscreen
+    let geom2 = model.settledGeom(2)
+    check geom2.w == screen.w
+    check geom2.h == screen.h
+    check geom2.y == screen.y
+    let geom3 = model.instructionGeom(3)
+    check geom3.x >= geom2.x + geom2.w
+
+  test "Maximized floating window tiles until it is restored":
+    var model = cameraModel()
+    model.seedCameraWindows(2)
+    let floatingGeom = Rect(x: 100, y: 100, w: 400, h: 300)
+    let winId = model.windowForExternal(ExternalWindowId(2))
+    check model.setWindowFloating(winId, true, floatingGeom)
+    check model.setWindowManualFloatingGeom(winId, floatingGeom)
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleMaximized))
+    check model.modelWindow(2).isMaximized
+    check not model.modelWindow(2).isFloating
+    check model.settledGeom(2) == model.primaryScreen()
 
     model.focusExternal(1)
-    check model.instructionGeom(2) == Rect(x: 100, y: 100, w: 400, h: 300)
+    check model.settledGeom(2).w == model.primaryScreen().w
+
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleMaximized))
+    check model.modelWindow(2).isFloating
+    check model.modelWindow(2).manualFloatingPosition
+    check model.settledGeom(2) == floatingGeom
+
+  test "Focusing another tiled window ends fullscreen outside the scroller":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdSetLayout, newLayout: LayoutMode.MasterStack)
+    )
+    let screen = model.primaryScreen()
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    let instructions = model.layoutProjection().instructions
+    check instructions.len == 1
+    check model.instructionGeom(2) == screen
+
+    let effects =
+      model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 3))
+    check not model.modelWindow(2).isFullscreen
+    check effects.hasInformedFullscreenEffect(2, presented = false, informed = false)
+    check model.layoutProjection().instructions.len == 3
 
   test "Focus switches between floating and tiled windows by recency":
     var model = configuredModel()
@@ -2656,7 +2732,7 @@ suite "Core Runtime Logic: window movement":
     discard model.updateModel(
       Msg(kind: MsgKind.WlWindowMaximizeRequested, maximizeRequestId: 1)
     )
-    check model.instructionGeom(1) == screen
+    check model.settledGeom(1) == screen
 
     let effects = model.updateModel(Msg(kind: MsgKind.CmdMaximizeColumn))
 
@@ -2680,7 +2756,7 @@ suite "Core Runtime Logic: window movement":
     check not model.columnData(columnId).get().isFullWidth
     check model.snapshotWindow(1).isMaximized
     check effects.hasMaximizedEffect(1, true)
-    check model.instructionGeom(1) == screen
+    check model.settledGeom(1) == screen
 
   test "Maximize to edges restores stored maximized presentation from full-width column":
     var model = cameraModel()
@@ -2702,7 +2778,7 @@ suite "Core Runtime Logic: window movement":
     check not model.columnData(columnId).get().isFullWidth
     check model.snapshotWindow(1).isMaximized
     check effects.hasMaximizedEffect(1, true)
-    check model.instructionGeom(1) == screen
+    check model.settledGeom(1) == screen
 
   test "Vertical scroller switches between full-width column and edge maximize":
     var model = cameraModel()
@@ -2723,7 +2799,7 @@ suite "Core Runtime Logic: window movement":
     let effects = model.updateModel(Msg(kind: MsgKind.CmdToggleMaximized))
     check not model.columnData(columnId).get().isFullWidth
     check effects.hasMaximizedEffect(1, true)
-    check model.instructionGeom(1) == screen
+    check model.settledGeom(1) == screen
 
   test "Maximize column is ignored outside scroller layouts":
     var model = cameraModel()

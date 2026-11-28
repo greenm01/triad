@@ -331,6 +331,7 @@ proc removeOutputForExternal*(model: var Model, externalId: ExternalOutputId): b
   for winId, win in model.windowsWithId():
     if win.isFullscreen and win.fullscreenOutput == externalId:
       discard model.setWindowFullscreen(winId, false)
+      discard model.returnToFloatingIfDone(winId)
 
 proc sortedOutputsByGeometry*(model: Model): seq[OutputId] =
   var entries: seq[tuple[id: OutputId, y, x: int32, externalId: uint32]] = @[]

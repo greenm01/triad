@@ -127,8 +127,9 @@ proc executeManageEffect*(daemon: var TriadDaemon, eff: Effect) =
       daemon.windowPointers[eff.resizeLifecycleWinId].informResizeEnd()
   of EffectKind.EffSetFullscreen:
     if daemon.windowPointers.hasKey(eff.fsWinId):
-      let nextState =
-        FullscreenRequestState(active: eff.isFullscreen, outputId: eff.fsOutputId)
+      let nextState = FullscreenRequestState(
+        active: eff.isFullscreen, informed: eff.fsInformed, outputId: eff.fsOutputId
+      )
       if daemon.lastFullscreenRequests.hasKey(eff.fsWinId) and
           daemon.lastFullscreenRequests[eff.fsWinId] == nextState:
         return
@@ -151,7 +152,10 @@ proc executeManageEffect*(daemon: var TriadDaemon, eff: Effect) =
           win.informFullscreen()
       else:
         win.exitFullscreen()
-        win.informNotFullscreen()
+        if eff.fsInformed:
+          win.informFullscreen()
+        else:
+          win.informNotFullscreen()
   of EffectKind.EffSetMaximized:
     if daemon.windowPointers.hasKey(eff.maxWinId):
       if daemon.lastMaximizedRequests.hasKey(eff.maxWinId) and
@@ -176,8 +180,9 @@ proc executeManageEffect*(daemon: var TriadDaemon, eff: Effect) =
 
 proc queueManageEffect*(daemon: var TriadDaemon, eff: Effect) =
   if eff.kind == EffectKind.EffSetFullscreen:
-    let nextState =
-      FullscreenRequestState(active: eff.isFullscreen, outputId: eff.fsOutputId)
+    let nextState = FullscreenRequestState(
+      active: eff.isFullscreen, informed: eff.fsInformed, outputId: eff.fsOutputId
+    )
     if daemon.lastFullscreenRequests.hasKey(eff.fsWinId) and
         daemon.lastFullscreenRequests[eff.fsWinId] == nextState:
       return

@@ -19,9 +19,16 @@ suite "Core Runtime Logic: parented geometry":
       Msg(kind: MsgKind.WlWindowMaximizeRequested, maximizeRequestId: 1)
     )
 
-    let order = model.layoutProjection().instructions.mapIt(uint32(it.windowId))
-    check order.contains(1'u32)
-    check not order.contains(2'u32)
+    # The maximized column fills the screen and pushes its neighbour off it.
+    discard model.layoutInstructions()
+    check model.viewport(1).targetViewportXOffset == 10.0'f32
+    model.setViewport(1, 10.0'f32, 10.0'f32)
+    let instructions = model.layoutProjection().instructions
+    let order = instructions.mapIt(uint32(it.windowId))
+    check instructions.anyIt(
+      uint32(it.windowId) == 1'u32 and it.geom == Rect(x: 0, y: 0, w: 1000, h: 700)
+    )
+    check instructions.allIt(uint32(it.windowId) != 2'u32 or it.geom.x >= 1000)
     check not order.contains(3'u32)
 
   test "Manual parented popup wider than parent stays centered and clamped":

@@ -439,6 +439,8 @@ proc parseWindowState(state: var LiveRestoreState, node: JsonNode) =
     win.floatingGeom = rectFromJson(node["floating_geom"])
   if node.hasKey("manual_floating_position"):
     win.manualFloatingPosition = boolFromJson(node["manual_floating_position"])
+  if node.hasKey("return_to_floating"):
+    win.returnToFloating = boolFromJson(node["return_to_floating"])
   if node.hasKey("is_terminal"):
     win.isTerminal = boolFromJson(node["is_terminal"])
   if node.hasKey("allow_swallow"):

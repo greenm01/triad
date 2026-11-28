@@ -363,13 +363,18 @@ proc shouldReassertFocusedWindow(kind: MsgKind, before, after: ShellSnapshot): b
   false
 
 proc addSetFullscreenEffect*(
-    effects: var seq[Effect], winId: uint32, fullscreen: bool, outputId = 0'u32
+    effects: var seq[Effect],
+    winId: uint32,
+    fullscreen: bool,
+    outputId = 0'u32,
+    informed = fullscreen,
 ) =
   effects.add(
     Effect(
       kind: EffectKind.EffSetFullscreen,
       fsWinId: winId,
       isFullscreen: fullscreen,
+      fsInformed: informed or fullscreen,
       fsOutputId: outputId,
     )
   )
@@ -379,10 +384,12 @@ proc addSetMaximizedEffect*(effects: var seq[Effect], winId: uint32, maximized: 
     Effect(kind: EffectKind.EffSetMaximized, maxWinId: winId, isMaximized: maximized)
   )
 
-proc hasFullscreenEffect(effects: seq[Effect], winId: uint32, fullscreen: bool): bool =
+proc hasFullscreenEffect(
+    effects: seq[Effect], winId: uint32, fullscreen, informed: bool
+): bool =
   for effect in effects:
     if effect.kind == EffectKind.EffSetFullscreen and effect.fsWinId == winId and
-        effect.isFullscreen == fullscreen:
+        effect.isFullscreen == fullscreen and effect.fsInformed == informed:
       return true
 
 proc hasMaximizedEffect(effects: seq[Effect], winId: uint32, maximized: bool): bool =
@@ -392,12 +399,15 @@ proc hasMaximizedEffect(effects: seq[Effect], winId: uint32, maximized: bool): b
       return true
 
 proc addFullscreenPresentationEffect(
-    effects: var seq[Effect], win: ShellWindow, present: bool
+    effects: var seq[Effect], win: ShellWindow, present, informed: bool
 ) =
-  if effects.hasFullscreenEffect(win.id, present):
+  ## `present` hands the window to River as fullscreen; an unfocused fullscreen
+  ## window keeps `informed` so the app stays fullscreen in its layout slot.
+  let informed = informed or present
+  if effects.hasFullscreenEffect(win.id, present, informed):
     return
   effects.addSetFullscreenEffect(
-    win.id, present, if present: win.fullscreenOutput else: 0'u32
+    win.id, present, if present: win.fullscreenOutput else: 0'u32, informed
   )
 
 proc addMaximizedPresentationEffect(
@@ -445,8 +455,12 @@ proc addFullscreenPresentationSync(
   if not msg.kind.shouldSyncFullscreenPresentation(before, after):
     return
 
+  # River shows a fullscreen window while it, one of its dialogs, or a floating,
+  # overlay or scratchpad window above it has focus. When another tiled window
+  # takes focus it keeps its screen-sized place in the layout instead.
   let afterFocus = after.focusedWindowId()
   let focusedWin = after.windowById(afterFocus)
+  let focusRoot = after.popupRoot(afterFocus)
   let overlayFocus =
     (afterFocus != 0'u32 and afterFocus == after.activeScratchpadWindow) or (
       focusedWin.isSome and (
@@ -454,29 +468,24 @@ proc addFullscreenPresentationSync(
         focusedWin.get().isOverlay
       )
     )
-  let overlayRoot =
-    if overlayFocus:
-      after.popupRoot(afterFocus)
-    else:
-      0'u32
   for win in after.windows:
     if win.isFullscreen:
       let present =
-        if after.overviewActive:
+        if after.overviewActive or afterFocus == 0'u32:
           false
-        elif overlayFocus and overlayRoot != afterFocus:
-          win.id == overlayRoot
-        elif overlayFocus:
+        elif win.id == afterFocus or win.id == focusRoot:
+          true
+        elif overlayFocus and focusRoot == afterFocus:
           not win.isFloating and not win.isOverlay and after.windowOnActiveWorkspace(
             win
           )
         else:
-          win.id == afterFocus
-      effects.addFullscreenPresentationEffect(win, present)
+          false
+      effects.addFullscreenPresentationEffect(win, present, informed = true)
 
   for beforeWin in before.windows:
     if beforeWin.isFullscreen and after.fullscreenWindow(beforeWin.id).isNone:
-      effects.addFullscreenPresentationEffect(beforeWin, false)
+      effects.addFullscreenPresentationEffect(beforeWin, false, informed = false)
 
 proc shouldSyncMaximizedPresentation(
     kind: MsgKind, before, after: ShellSnapshot
@@ -503,12 +512,9 @@ proc addMaximizedPresentationSync(
   if not msg.kind.shouldSyncMaximizedPresentation(before, after):
     return
 
-  let afterFocus = after.focusedWindowId()
   for win in after.windows:
     if win.isMaximized:
-      effects.addMaximizedPresentationEffect(
-        win, after.effectiveMaximized(win, afterFocus)
-      )
+      effects.addMaximizedPresentationEffect(win, after.effectiveMaximized(win))
 
   for beforeWin in before.windows:
     if beforeWin.isMaximized and after.maximizedWindow(beforeWin.id).isNone:

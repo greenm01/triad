@@ -3,7 +3,9 @@ import ../core/[effects, msg, shell_focus]
 import ../state/engine
 import ../types/janet_layouts
 import ../utils/behavior_log
-import update_commands, update_effects, update_events, update_maintenance, window_rules
+import
+  update_commands, update_effects, update_events, update_maintenance, window_rules,
+  window_state
 
 proc shouldLogRuntimeUpdate(kind: MsgKind): bool =
   kind in {
@@ -139,6 +141,7 @@ proc compactRuntimeEffects(effects: seq[Effect]): JsonNode =
           "kind": $effect.kind,
           "window_id": effect.fsWinId,
           "fullscreen": effect.isFullscreen,
+          "informed": effect.fsInformed,
           "output_id": effect.fsOutputId,
         }
       )
@@ -261,6 +264,8 @@ proc updateInPlace*(
   let maintenance = model.applyUpdateMaintenance(msg.kind)
   if maintenance.collapsed or maintenance.pruned or maintenance.outputCovered:
     dirty = true
+  if model.modelFocusedWindowId() != beforeFocus:
+    dirty = model.endFullscreenUnderTiledFocus() or dirty
   if dirty and msg.kind != MsgKind.CmdTick and model.windowRuleStateMatchersEnabled():
     dirty = model.refreshWindowRuleDerivedState() or dirty
 

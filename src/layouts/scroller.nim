@@ -148,6 +148,23 @@ proc effectiveSingleColumnProportion(col: ProjectedColumn): float32 =
   else:
     col.effectiveColumnProportion()
 
+proc edgeColumn(
+    col: ProjectedColumn, windows: Table[ProjectionWindowId, ProjectedWindow]
+): bool =
+  ## A column holding a fullscreen or maximized-to-edges window fills the
+  ## screen and keeps that size whether or not it has focus.
+  for winId in col.windows:
+    if windows.hasKey(winId):
+      let win = windows[winId]
+      if not win.isFloating and not win.isMinimized and
+          (win.isFullscreen or (win.isMaximized and not col.isFullWidth)):
+        return true
+  false
+
+proc edgeInstructions(col: ProjectedColumn, geom: Rect): seq[RenderInstruction] =
+  for winId in col.windows:
+    result.add(RenderInstruction(windowId: winId, geom: geom))
+
 proc layoutScroller*(
     tag: var ProjectedTag,
     windows: Table[ProjectionWindowId, ProjectedWindow],
@@ -156,7 +173,13 @@ proc layoutScroller*(
     focusCenter: bool,
     preferCenter: bool,
     centerMode: string,
+    screenSizedColumns = true,
 ): seq[RenderInstruction] =
+  ## `screenSizedColumns` gives fullscreen and maximized columns the whole
+  ## screen; the overview turns it off to show them as ordinary columns.
+  template isEdge(col: ProjectedColumn): bool =
+    screenSizedColumns and col.edgeColumn(windows)
+
   var instructions: seq[RenderInstruction] = @[]
 
   if tag.columns.len == 0:
@@ -172,6 +195,8 @@ proc layoutScroller*(
     let col = tag.columns[0]
     if col.windows.len == 0:
       return instructions
+    if isEdge(col):
+      return col.edgeInstructions(screen)
 
     let colWidth = windows.boundedColumnWidth(
       col,
@@ -238,8 +263,11 @@ proc layoutScroller*(
     let desiredWidth =
       scaledScrollAxisExtent(usableWidth, col.effectiveColumnProportion())
     let colWidth =
-      windows.boundedColumnWidth(col, max(0'i32, desiredWidth - safeInnerGap)) +
-      safeInnerGap
+      if isEdge(col):
+        screen.w + safeInnerGap
+      else:
+        windows.boundedColumnWidth(col, max(0'i32, desiredWidth - safeInnerGap)) +
+          safeInnerGap
     virtualX.add(totalVirtualWidth)
     totalVirtualWidth += colWidth
 
@@ -254,7 +282,10 @@ proc layoutScroller*(
     let colCenterX = virtualX[focusedColIdx] + (colWidth div 2)
     let screenCenterX = usableWidth div 2
 
-    if focusCenter or centerMode == "always":
+    if isEdge(col):
+      # Keep a focused screen-sized column lined up with the screen edges.
+      tag.targetViewportXOffset = float32(safeOuterGap + virtualX[focusedColIdx])
+    elif focusCenter or centerMode == "always":
       tag.targetViewportXOffset = float32(colCenterX - screenCenterX)
     elif preferCenter or centerMode == "on-overflow":
       # Only center if the column is out of view
@@ -282,6 +313,11 @@ proc layoutScroller*(
     let currentX = screen.x + safeOuterGap + virtualX[i] - int32(renderOffset)
 
     if col.windows.len == 0:
+      continue
+    if isEdge(col):
+      instructions.add(
+        col.edgeInstructions(Rect(x: currentX, y: screen.y, w: screen.w, h: screen.h))
+      )
       continue
 
     let numWindows = col.windows.len
@@ -342,7 +378,13 @@ proc layoutVerticalScroller*(
     focusCenter: bool,
     preferCenter: bool,
     centerMode: string,
+    screenSizedColumns = true,
 ): seq[RenderInstruction] =
+  ## `screenSizedColumns` gives fullscreen and maximized columns the whole
+  ## screen; the overview turns it off to show them as ordinary columns.
+  template isEdge(col: ProjectedColumn): bool =
+    screenSizedColumns and col.edgeColumn(windows)
+
   var instructions: seq[RenderInstruction] = @[]
 
   if tag.columns.len == 0:
@@ -358,6 +400,8 @@ proc layoutVerticalScroller*(
     let col = tag.columns[0]
     if col.windows.len == 0:
       return instructions
+    if isEdge(col):
+      return col.edgeInstructions(screen)
 
     let colHeight = windows.boundedColumnHeight(
       col,
@@ -424,8 +468,11 @@ proc layoutVerticalScroller*(
     let desiredHeight =
       scaledScrollAxisExtent(usableHeight, col.effectiveColumnProportion())
     let colHeight =
-      windows.boundedColumnHeight(col, max(0'i32, desiredHeight - safeInnerGap)) +
-      2'i32 * safeInnerGap
+      if isEdge(col):
+        screen.h + safeInnerGap
+      else:
+        windows.boundedColumnHeight(col, max(0'i32, desiredHeight - safeInnerGap)) +
+          2'i32 * safeInnerGap
     virtualY.add(totalVirtualHeight)
     totalVirtualHeight += colHeight
 
@@ -440,7 +487,10 @@ proc layoutVerticalScroller*(
     let colCenterY = virtualY[focusedColIdx] + (colHeight div 2)
     let screenCenterY = usableHeight div 2
 
-    if focusCenter or centerMode == "always":
+    if isEdge(focusedCol):
+      # Keep a focused screen-sized row lined up with the screen edges.
+      tag.targetViewportYOffset = float32(safeOuterGap + virtualY[focusedColIdx])
+    elif focusCenter or centerMode == "always":
       tag.targetViewportYOffset = float32(colCenterY - screenCenterY)
     elif preferCenter or centerMode == "on-overflow":
       let colTop = virtualY[focusedColIdx] - int32(tag.targetViewportYOffset)
@@ -465,6 +515,11 @@ proc layoutVerticalScroller*(
       ),
     )
     let currentY = screen.y + safeOuterGap + virtualY[i] - int32(renderOffset)
+    if col.windows.len > 0 and isEdge(col):
+      instructions.add(
+        col.edgeInstructions(Rect(x: screen.x, y: currentY, w: screen.w, h: screen.h))
+      )
+      continue
 
     if col.windows.len == 0:
       continue

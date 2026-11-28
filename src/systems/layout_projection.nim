@@ -386,15 +386,18 @@ proc layoutForTag(
     outerGap, innerGap: int32,
     focusCenter, preferCenter: bool,
     centerMode: string,
+    screenSizedColumns = true,
 ): seq[rv.RenderInstruction] =
   case tag.layoutMode
   of rv.LayoutMode.Scroller:
     result = layoutScroller(
-      tag, windows, screen, outerGap, innerGap, focusCenter, preferCenter, centerMode
+      tag, windows, screen, outerGap, innerGap, focusCenter, preferCenter, centerMode,
+      screenSizedColumns,
     )
   of rv.LayoutMode.VerticalScroller:
     result = layoutVerticalScroller(
-      tag, windows, screen, outerGap, innerGap, focusCenter, preferCenter, centerMode
+      tag, windows, screen, outerGap, innerGap, focusCenter, preferCenter, centerMode,
+      screenSizedColumns,
     )
   else:
     let safeOuterGap = max(0'i32, outerGap)
@@ -1092,29 +1095,6 @@ proc customLayoutInstructions(
     evalResult.frameInstructions,
   )
 
-proc preserveBackingPresentation(
-    model: Model,
-    instructions: var seq[rv.RenderInstruction],
-    screen: rv.Rect,
-    scopedRoot = NullWindowId,
-) =
-  let tagOpt = model.tagData(model.activeTag)
-  let maxSupported = tagOpt.isSome and tagOpt.get().tagDataUsesCoreScroller()
-  for winId, win in model.windowsOnTagWithId(model.activeTag):
-    if scopedRoot != NullWindowId and winId != scopedRoot:
-      continue
-    if not win.windowAdmitted() or win.isMinimized:
-      continue
-    # A floating window keeps fullscreen only as the root of the focused dialog.
-    let fullscreen = win.isFullscreen and (not win.isFloating or winId == scopedRoot)
-    let maximized =
-      not win.isFloating and win.isMaximized and maxSupported and
-      not model.columnFullWidthForWindowOnTag(model.activeTag, winId)
-    if fullscreen or maximized:
-      instructions.upsertInstruction(
-        rv.RenderInstruction(windowId: model.externalWindowId(winId), geom: screen)
-      )
-
 proc scaledOverviewRect(source, dest, geom: rv.Rect, maxZoom: float32): rv.Rect =
   let sourceW = max(1'i32, source.w)
   let sourceH = max(1'i32, source.h)
@@ -1271,17 +1251,19 @@ proc applyFrameInstructionClientRects(
     let border = model.renderWindowBorder(logicalId, renderFocused)
     instr.geom = frameTreeClientRect(instr.geom, border.width)
 
-proc focusIsOverlayForProjection(
-    model: Model, focused: core_types.WindowId, includeScratchpad: bool
-): bool =
-  if includeScratchpad and model.activeScratchpadWindow() != NullWindowId:
-    return true
-  let focusedOpt = model.windowData(focused)
-  # A floating window that is itself fullscreen is presented, not overlaid.
-  focusedOpt.isSome and focusedOpt.get().windowAdmitted() and (
-    (focusedOpt.get().isFloating and not focusedOpt.get().isFullscreen) or
-    focusedOpt.get().isOverlay
-  )
+proc coveringFullscreenWindow(
+    model: Model, tagId: TagId, focused: core_types.WindowId
+): core_types.WindowId =
+  ## The tiled fullscreen window on a non-scroller tag, preferring the one that
+  ## holds focus directly or through a dialog.
+  let root = model.popupRoot(focused)
+  for winId, win in model.windowsOnTagWithId(tagId):
+    if win.windowAdmitted() and win.isFullscreen and not win.isFloating and
+        not win.isMinimized:
+      if winId == root:
+        return winId
+      if result == NullWindowId:
+        result = winId
 
 proc projectNormalTag(
     model: Model,
@@ -1396,25 +1378,13 @@ proc projectNormalTag(
       )
     )
 
-  let focusedOpt = model.windowData(focusForLayout)
-  let overlayActive =
-    model.focusIsOverlayForProjection(focusForLayout, includeScratchpad)
-  if overlayActive:
-    let root = model.popupRoot(focusForLayout)
-    model.preserveBackingPresentation(
-      result.instructions, screen, if root != focusForLayout: root else: NullWindowId
-    )
-  elif focusedOpt.isSome:
-    let win = focusedOpt.get()
-    let maxSupported = tagData.tagDataUsesCoreScroller()
-    let effectivelyMaximized =
-      win.isMaximized and maxSupported and
-      not model.columnFullWidthForWindowOnTag(tagId, focusForLayout)
-    if win.isFullscreen or effectivelyMaximized:
+  if not tagData.tagDataUsesCoreScroller():
+    # Scroller tags keep fullscreen columns in the strip. Elsewhere a fullscreen
+    # window covers the screen until it leaves fullscreen.
+    let covering = model.coveringFullscreenWindow(tagId, focusForLayout)
+    if covering != NullWindowId:
       result.instructions = @[
-        rv.RenderInstruction(
-          windowId: model.externalWindowId(focusForLayout), geom: screen
-        )
+        rv.RenderInstruction(windowId: model.externalWindowId(covering), geom: screen)
       ]
       result.frameTabBars.setLen(0)
       result.bspPreselections.setLen(0)
@@ -1531,6 +1501,7 @@ proc overviewTagLayout(
     retargetViewport and model.scrollerFocusCenter,
     retargetViewport and model.scrollerPreferCenter,
     if retargetViewport: model.centerFocusedColumn else: "never",
+    screenSizedColumns = false,
   )
   result.tag.applyLayoutViewportOffset(result.instructions)
   result.viewportTarget =
@@ -1588,7 +1559,15 @@ proc overviewFinderTagLayout(
   result.tag = model.overviewFinderTag(tagId, projectedTag)
   result.mode = rv.LayoutMode.Scroller
   result.instructions = layoutForTag(
-    result.tag, windows, screen, model.outerGaps, model.innerGaps, false, false, "never"
+    result.tag,
+    windows,
+    screen,
+    model.outerGaps,
+    model.innerGaps,
+    false,
+    false,
+    "never",
+    screenSizedColumns = false,
   )
 
 proc layoutWorkspaceStripOverviewForOutput(
@@ -1639,8 +1618,15 @@ proc layoutWorkspaceStripOverviewForOutput(
       overviewTag.currentViewportXOffset = 0.0'f32
       overviewTag.currentViewportYOffset = 0.0'f32
       instructions = layoutForTag(
-        overviewTag, windows, workspaceScreen, model.outerGaps, model.innerGaps, false,
-        false, "never",
+        overviewTag,
+        windows,
+        workspaceScreen,
+        model.outerGaps,
+        model.innerGaps,
+        false,
+        false,
+        "never",
+        screenSizedColumns = false,
       )
 
     let transform = overviewTransform(

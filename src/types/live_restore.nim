@@ -30,6 +30,7 @@ type
     fullscreenOutput*: uint32
     floatingGeom*: Rect
     manualFloatingPosition*: bool
+    returnToFloating*: bool
     isTerminal*: bool
     allowSwallow*: bool
     actualW*, actualH*: int32

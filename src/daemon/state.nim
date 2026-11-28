@@ -249,6 +249,7 @@ type
 
   FullscreenRequestState* = object
     active*: bool
+    informed*: bool
     outputId*: uint32
 
   SpawnPlacementContext* = object
