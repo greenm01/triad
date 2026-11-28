@@ -1490,6 +1490,47 @@ sleep 5
     check fallback.get() == "waybar"
     check runner.trackedProcess == nil
 
+  test "Shell watchdog falls back when the active shell never starts":
+    let tmp = getTempDir() / ("triad-shell-launch-fail-" & $getCurrentProcessId())
+    if dirExists(tmp):
+      removeDir(tmp)
+    createDir(tmp)
+    defer:
+      if dirExists(tmp):
+        removeDir(tmp)
+    let broken = tmp / "broken-shell"
+    writeFile(broken, "#!/bin/sh\nexit 127\n")
+    setFilePermissions(broken, {fpUserRead, fpUserWrite, fpUserExec})
+
+    let model = Model(
+      shells: ShellsConfig(
+        configured: true,
+        enabled: true,
+        active: "broken",
+        cycle: @["broken", "good"],
+        watchdog: ShellWatchdogConfig(
+          enabled: true, fallback: "good", exclusiveFocusTimeoutMs: 30000
+        ),
+        profiles: @[
+          ShellProfileConfig(name: "broken", launch: @[broken]),
+          ShellProfileConfig(name: "good", launch: @[broken]),
+        ],
+      )
+    )
+    var runner = ShellRunner()
+    runner.switchShell(Model(), model, tmp / "niri.sock", "test spawn")
+    runner.settleShellLifecycle(model, tmp / "niri.sock")
+
+    var fallback = none(string)
+    for _ in 0 ..< 3 * (MaxShellRecoveryAttempts + 2):
+      fallback = runner.pollShellWatchdog(model, 0)
+      if fallback.isSome:
+        break
+      runner.nextRecoveryMs = 0
+      discard runner.pollShellRecovery(model, tmp / "niri.sock", 0)
+      runner.settleShellLifecycle(model, tmp / "niri.sock")
+    check fallback == some("good")
+
   test "Shell watchdog falls back after exclusive layer focus timeout":
     let model = Model(
       layerFocusExclusive: true,

@@ -54,7 +54,7 @@ shells {
 | `active` | String | Profile to launch at startup. |
 | `cycle` | List | Profiles to rotate through with `cycle-shell`. |
 | `watchdog.enabled` | Bool | Recover the active shell when its tracked process exits. |
-| `watchdog.fallback` | String | Profile to select when the active shell exits or holds exclusive focus past the watchdog timeout. |
+| `watchdog.fallback` | String | Profile to select when the active shell exits, fails to start after its retries, or holds exclusive focus past the watchdog timeout. |
 
 Each profile takes:
 

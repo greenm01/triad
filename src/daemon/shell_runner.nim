@@ -60,6 +60,8 @@ type
     nextRecoveryMs*: int64
     recoveryReason*: string
     exclusiveFocusSinceMs*: int64
+    recoveryExhaustedShell*: string
+      ## The shell whose launch recovery ran out of attempts, for the watchdog.
     terminatingShells*: seq[TrackedChild]
     pendingLaunchActive*: bool
     pendingLaunch*: PendingShellLaunch
@@ -762,6 +764,20 @@ proc pollShellWatchdog*(
 
   let profile = active.profile.get()
   let fallback = active.shells.fallbackShellName()
+  if runner.recoveryExhaustedShell.len > 0:
+    # A shell that never stays up has no tracked exit; fall back once its
+    # launch recovery gives up.
+    let exhausted = runner.recoveryExhaustedShell
+    runner.recoveryExhaustedShell = ""
+    if exhausted == profile.name and fallback.len > 0 and fallback != profile.name:
+      writeShellBehaviorEvent(
+        "shell_watchdog_fallback_requested",
+        active.shells,
+        profile,
+        "launch recovery exhausted",
+        %*{"fallback": fallback},
+      )
+      return some(fallback)
   let trackedExit = runner.pollTrackedShellExit()
   if trackedExit.isSome:
     let exited = trackedExit.get()
@@ -868,6 +884,7 @@ proc finishRecoveryAttempt(
       runner.recoveryReason,
       %*{"attempts": runner.recoveryAttempts},
     )
+    runner.recoveryExhaustedShell = active.profile.get().name
   runner.clearShellRecovery()
   false
 
@@ -878,6 +895,7 @@ proc switchShell*(
     niriSocketPath: string,
     reason: string,
 ) =
+  runner.recoveryExhaustedShell = ""
   runner.staleLaunchDetected = false
   runner.staleCleanupAttempted = false
   let previous = previousModel.activeShellProfile()
@@ -965,6 +983,7 @@ proc pollShellRecovery*(
   )
 
 proc scheduleShellSpawn*(runner: var ShellRunner, model: Model) =
+  runner.recoveryExhaustedShell = ""
   runner.staleLaunchDetected = false
   runner.staleCleanupAttempted = false
   runner.spawnPending = model.activeShellProfile().profile.isSome
