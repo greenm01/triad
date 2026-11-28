@@ -1255,15 +1255,14 @@ proc coveringFullscreenWindow(
     model: Model, tagId: TagId, focused: core_types.WindowId
 ): core_types.WindowId =
   ## The tiled fullscreen window that covers a non-scroller tag. Focus on a
-  ## tiled window there, directly or through a dialog, shows only that window.
+  ## tiled window there, directly or through a dialog, shows only that window;
+  ## otherwise the fullscreen window focused last covers it.
   let root = model.popupRoot(focused)
   for winId, win in model.windowsOnTagWithId(tagId):
-    if not win.windowAdmitted() or win.isFloating or win.isMinimized:
-      continue
-    if winId == root:
+    if winId == root and win.windowAdmitted() and not win.isFloating and
+        not win.isMinimized:
       return if win.isFullscreen: winId else: NullWindowId
-    if win.isFullscreen and result == NullWindowId:
-      result = winId
+  model.recentFullscreenWindow(tagId)
 
 proc projectNormalTag(
     model: Model,

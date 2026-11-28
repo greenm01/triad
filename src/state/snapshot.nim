@@ -240,6 +240,8 @@ proc shellSnapshot*(model: Model): ShellSnapshot =
     else:
       0'u32
   result.activeScratchpadWindow = model.externalWindowId(model.activeScratchpadWindow())
+  result.activeFullscreenWindow =
+    model.externalWindowId(model.recentFullscreenWindow(model.activeTag))
   let activeScratchpad = model.activeScratchpadWindow()
   result.sessionLocked = model.sessionLocked
   result.layerFocusExclusive = model.layerFocusExclusive

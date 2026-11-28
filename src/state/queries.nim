@@ -733,6 +733,21 @@ proc scratchpadVisible*(model: Model): bool =
 proc visibleScratchpadWindow*(model: Model): WindowId =
   model.visibleScratchpad
 
+proc recentFullscreenWindow*(model: Model, tagId: TagId): WindowId =
+  ## The tiled fullscreen window on a tag that had focus most recently, or the
+  ## first one when none of them has had focus.
+  var candidates: seq[WindowId] = @[]
+  for winId, win in model.windowsOnTagWithId(tagId):
+    if win.windowAdmitted() and win.isFullscreen and not win.isFloating and
+        not win.isMinimized:
+      candidates.add(winId)
+  if candidates.len == 0:
+    return NullWindowId
+  for winId in model.focusHistoryIdsReverse():
+    if candidates.find(winId) != -1:
+      return winId
+  candidates[0]
+
 proc activeScratchpadWindow*(model: Model): WindowId =
   if not model.isScratchpadVisible:
     return NullWindowId

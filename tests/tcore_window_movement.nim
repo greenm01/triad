@@ -1507,6 +1507,44 @@ suite "Core Runtime Logic: window movement":
     check model.focusedWindowId() == 2
     check effects.hasInformedFullscreenEffect(1, presented = false, informed = true)
 
+  test "A floating window above several fullscreen columns shows the last one":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    check model.setWindowFloating(
+      model.windowForExternal(ExternalWindowId(3)),
+      true,
+      Rect(x: 100, y: 100, w: 400, h: 300),
+    )
+    for id in [1'u32, 2'u32]:
+      model.focusExternal(id)
+      discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    let effects =
+      model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 3))
+    check effects.hasInformedFullscreenEffect(2, presented = true, informed = true)
+    check effects.hasInformedFullscreenEffect(1, presented = false, informed = true)
+
+  test "Outside the scroller the fullscreen window focused last covers the tag":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdSetLayout, newLayout: LayoutMode.MasterStack)
+    )
+    check model.setWindowFloating(
+      model.windowForExternal(ExternalWindowId(3)),
+      true,
+      Rect(x: 100, y: 100, w: 400, h: 300),
+    )
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdToggleFullscreenById, fullscreenWindowId: 1)
+    )
+    check model.modelWindow(1).isFullscreen
+    check model.modelWindow(2).isFullscreen
+    model.focusExternal(3)
+    check model.instructionGeom(2) == model.primaryScreen()
+    check model.instructionGeom(1) != model.primaryScreen()
+
   test "Fullscreen scratchpad window stays floating":
     var model = configuredModel()
     model.setupSideBySideOutputs()
