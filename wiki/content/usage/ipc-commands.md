@@ -109,7 +109,11 @@ In the scroller layouts a fullscreen or maximized-to-edges window is a
 screen-sized column in the strip, moved into a column of its own if it shared
 one. It keeps that size when you focus another column, so you can scroll past
 it and back. Focusing it lines the view up with
-the screen edges. A fullscreen window covers the bar only while it has focus.
+the screen edges. A fullscreen window always fills the whole monitor. While
+it has focus it covers the bar and floating windows. When a floating window or
+dialog above it has focus, that window shows above it and the bar draws over
+its top edge, since River can only lift a window above the bar by hiding every
+other window.
 
 In the other layouts a fullscreen window covers its workspace. Focusing a
 floating window keeps it fullscreen underneath; focusing another tiled window

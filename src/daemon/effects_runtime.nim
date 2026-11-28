@@ -152,6 +152,9 @@ proc executeManageEffect*(daemon: var TriadDaemon, eff: Effect) =
           win.informFullscreen()
       else:
         win.exitFullscreen()
+        # River ignored proposed sizes while the window was fullscreen, so
+        # send its layout size again.
+        daemon.lastProposedDimensions.del(eff.fsWinId)
         if eff.fsInformed:
           win.informFullscreen()
         else:

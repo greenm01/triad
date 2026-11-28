@@ -1264,6 +1264,38 @@ proc coveringFullscreenWindow(
       return if win.isFullscreen: winId else: NullWindowId
   model.recentFullscreenWindow(tagId)
 
+proc tagOutputArea(model: Model, tagId: TagId, screen: rv.Rect): rv.Rect =
+  ## The whole output a tag shows on, including the area a bar reserves.
+  let outputId = model.workspaceOutput(tagId)
+  if outputId != NullOutputId:
+    let output = model.outputData(outputId)
+    if output.isSome and output.get().w > 0 and output.get().h > 0:
+      let o = output.get()
+      return rv.Rect(x: o.x, y: o.y, w: o.w, h: o.h)
+  screen
+
+proc fillOutputWithFullscreen(
+    model: Model, instructions: var seq[rv.RenderInstruction], screen, area: rv.Rect
+) =
+  ## A fullscreen window laid out at screen size fills its whole output, bar
+  ## area included. River gives it that size while it is River's fullscreen,
+  ## so this keeps it from resizing when River's fullscreen turns off.
+  if area == screen:
+    return
+  for instr in instructions.mitems:
+    if instr.geom.w != screen.w or instr.geom.h != screen.h:
+      continue
+    let win =
+      model.windowData(model.windowForExternal(ExternalWindowId(instr.windowId)))
+    if win.isNone or not win.get().isFullscreen or win.get().isFloating:
+      continue
+    instr.geom = rv.Rect(
+      x: instr.geom.x + area.x - screen.x,
+      y: instr.geom.y + area.y - screen.y,
+      w: area.w,
+      h: area.h,
+    )
+
 proc projectNormalTag(
     model: Model,
     tagId: TagId,
@@ -1387,6 +1419,9 @@ proc projectNormalTag(
       ]
       result.frameTabBars.setLen(0)
       result.bspPreselections.setLen(0)
+  model.fillOutputWithFullscreen(
+    result.instructions, screen, model.tagOutputArea(tagId, screen)
+  )
 
   model.addFloatingInstructions(tagId, screen, result.instructions, focusForLayout)
   if includeUnmanagedGlobals:

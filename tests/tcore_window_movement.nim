@@ -1552,6 +1552,50 @@ suite "Core Runtime Logic: window movement":
     check model.instructionGeom(2) == model.primaryScreen()
     check model.instructionGeom(1) != model.primaryScreen()
 
+  test "Fullscreen fills the whole output, bar area included":
+    var model = cameraModel()
+    model.applyMsg(
+      Msg(kind: MsgKind.WlOutputDimensions, outputId: 1, width: 1000, height: 700)
+    )
+    model.applyMsg(Msg(kind: MsgKind.WlOutputName, nameOutputId: 1, outputName: "DP-1"))
+    for id in 1'u32 .. 3'u32:
+      model.applyMsg(
+        Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "app", title: $id)
+      )
+    model.applyMsg(
+      Msg(
+        kind: MsgKind.WlOutputUsable,
+        usableOutputId: 1,
+        usableX: 0,
+        usableY: 34,
+        usableW: 1000,
+        usableH: 666,
+      )
+    )
+    let output = Rect(x: 0, y: 0, w: 1000, h: 700)
+    check model.primaryScreen() == Rect(x: 0, y: 34, w: 1000, h: 666)
+    check model.setWindowFloating(
+      model.windowForExternal(ExternalWindowId(3)),
+      true,
+      Rect(x: 100, y: 100, w: 400, h: 300),
+    )
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    check model.settledGeom(2) == output
+    # Focusing the floating window above keeps the size, so it never resizes.
+    model.focusExternal(3)
+    check model.settledGeom(2) == output
+
+    model.focusExternal(1)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleMaximized))
+    check model.settledGeom(1) == model.primaryScreen()
+
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdSetLayout, newLayout: LayoutMode.MasterStack)
+    )
+    model.focusExternal(2)
+    check model.instructionGeom(2) == output
+
   test "Fullscreen scratchpad window stays floating":
     var model = configuredModel()
     model.setupSideBySideOutputs()
