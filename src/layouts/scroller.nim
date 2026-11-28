@@ -161,9 +161,29 @@ proc edgeColumn(
         return true
   false
 
-proc edgeInstructions(col: ProjectedColumn, geom: Rect): seq[RenderInstruction] =
-  for winId in col.windows:
-    result.add(RenderInstruction(windowId: winId, geom: geom))
+proc edgeInstructions(
+    col: ProjectedColumn,
+    windows: Table[ProjectionWindowId, ProjectedWindow],
+    focused: ProjectionWindowId,
+    geom: Rect,
+): seq[RenderInstruction] =
+  ## A screen-sized column shows one window and hides the rest behind it: the
+  ## focused window if it is in the column, else its fullscreen window, else
+  ## its maximized one.
+  var shown = ProjectionWindowId(0)
+  if focused in col.windows:
+    shown = focused
+  else:
+    for winId in col.windows:
+      if windows.hasKey(winId) and not windows[winId].isFloating and
+          not windows[winId].isMinimized:
+        if windows[winId].isFullscreen:
+          shown = winId
+          break
+        if windows[winId].isMaximized and shown == ProjectionWindowId(0):
+          shown = winId
+  if shown != ProjectionWindowId(0):
+    result.add(RenderInstruction(windowId: shown, geom: geom))
 
 proc layoutScroller*(
     tag: var ProjectedTag,
@@ -196,7 +216,7 @@ proc layoutScroller*(
     if col.windows.len == 0:
       return instructions
     if isEdge(col):
-      return col.edgeInstructions(screen)
+      return col.edgeInstructions(windows, tag.focusedWindow, screen)
 
     let colWidth = windows.boundedColumnWidth(
       col,
@@ -316,7 +336,11 @@ proc layoutScroller*(
       continue
     if isEdge(col):
       instructions.add(
-        col.edgeInstructions(Rect(x: currentX, y: screen.y, w: screen.w, h: screen.h))
+        col.edgeInstructions(
+          windows,
+          tag.focusedWindow,
+          Rect(x: currentX, y: screen.y, w: screen.w, h: screen.h),
+        )
       )
       continue
 
@@ -401,7 +425,7 @@ proc layoutVerticalScroller*(
     if col.windows.len == 0:
       return instructions
     if isEdge(col):
-      return col.edgeInstructions(screen)
+      return col.edgeInstructions(windows, tag.focusedWindow, screen)
 
     let colHeight = windows.boundedColumnHeight(
       col,
@@ -517,7 +541,11 @@ proc layoutVerticalScroller*(
     let currentY = screen.y + safeOuterGap + virtualY[i] - int32(renderOffset)
     if col.windows.len > 0 and isEdge(col):
       instructions.add(
-        col.edgeInstructions(Rect(x: screen.x, y: currentY, w: screen.w, h: screen.h))
+        col.edgeInstructions(
+          windows,
+          tag.focusedWindow,
+          Rect(x: screen.x, y: currentY, w: screen.w, h: screen.h),
+        )
       )
       continue
 
