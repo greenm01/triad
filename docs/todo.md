@@ -11,9 +11,9 @@
 
 ## Fullscreen and maximize follow-ups
 
-- Live-check fullscreen with the scratchpad above it, and in master-stack,
-  where focusing another tile ends fullscreen. The floating window and dialog
-  cases passed on 2026-11-28.
+- Live-check fullscreen in master-stack, where focusing another tile ends
+  fullscreen. The floating window, dialog and scratchpad cases passed on
+  2026-11-28.
 
 ## Native output mirroring
 
