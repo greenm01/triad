@@ -105,8 +105,9 @@ fullscreen covers floating windows.
 ### Fullscreen and maximize
 
 In the scroller layouts a fullscreen or maximized-to-edges window is a
-screen-sized column in the strip. It keeps that size when you focus another
-column, so you can scroll past it and back. Focusing it lines the view up with
+screen-sized column in the strip, moved into a column of its own if it shared
+one. It keeps that size when you focus another column, so you can scroll past
+it and back. Focusing it lines the view up with
 the screen edges. A fullscreen window covers the bar only while it, one of its
 dialogs, or a floating window above it has focus.
 

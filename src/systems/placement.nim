@@ -653,6 +653,20 @@ proc expelFocusedWindow*(model: var Model): bool =
     pos.tagId, pos.winId, model.moveWindowToColumn(pos.tagId, pos.winId, target, 0)
   )
 
+proc expelWindowToOwnColumn*(model: var Model, tagId: TagId, winId: WindowId): bool =
+  ## Move a window that shares its column into a new column just after it,
+  ## keeping the workspace's focus where it was.
+  let placement = model.placementForWindowOnTag(tagId, winId)
+  if placement.isNone or model.windowCountForColumn(placement.get().columnId) <= 1:
+    return false
+  let colIdx = int(model.columnIndexForTag(tagId, placement.get().columnId))
+  if colIdx <= 0:
+    return false
+  let target = model.insertColumn(tagId, colIdx, model.defaultColumnWidth())
+  result = model.moveWindowToColumn(tagId, winId, target, 0)
+  if result:
+    discard model.requestTagViewportRetarget(tagId)
+
 proc zoomFocusedWindow*(model: var Model): bool =
   let pos = model.focusedPosition()
   if not pos.found:

@@ -1,5 +1,5 @@
 import std/options
-import focus, window_policy, window_rules
+import focus, placement, window_policy, window_rules
 import ../core/layout_selection_codec
 import ../core/native_layout_codec
 import ../state/engine
@@ -168,6 +168,19 @@ proc enterScreenSizedState(model: var Model, winId: WindowId): bool =
     discard model.setWindowManualFloatingGeom(winId, win.get().floatingGeom)
   result = model.setWindowReturnToFloating(winId, true) or result
 
+proc takeOwnScrollerColumn(model: var Model, winId: WindowId): bool =
+  ## A screen-sized window shows alone in its column, so give it a column of
+  ## its own; otherwise the windows it shares one with could not be reached.
+  let position = model.firstWindowPosition(winId)
+  if not position.found:
+    return false
+  let tagOpt = model.tagData(position.tagId)
+  if tagOpt.isNone or tagOpt.get().customLayoutId.layoutIdString().len > 0 or
+      tagOpt.get().nativeLayoutId.nativeLayoutIdString().len > 0 or
+      tagOpt.get().layoutMode notin {LayoutMode.Scroller, LayoutMode.VerticalScroller}:
+    return false
+  model.expelWindowToOwnColumn(position.tagId, winId)
+
 proc retargetWindowTag(model: var Model, winId: WindowId) =
   let position = model.firstWindowPosition(winId)
   if position.found:
@@ -179,7 +192,9 @@ proc applyWindowFullscreen(
   if fullscreen:
     result = model.enterScreenSizedState(winId)
   result = model.setWindowFullscreen(winId, fullscreen, outputId) or result
-  if not fullscreen:
+  if fullscreen:
+    result = model.takeOwnScrollerColumn(winId) or result
+  else:
     result = model.returnToFloatingIfDone(winId) or result
   model.retargetWindowTag(winId)
 
@@ -262,7 +277,9 @@ proc applyWindowMaximized(model: var Model, winId: WindowId, maximized: bool): b
   if maximized and model.firstPolicyColumnPosition(winId).found:
     result = model.enterScreenSizedState(winId)
   result = model.setWindowMaximized(winId, maximized) or result
-  if not maximized:
+  if maximized:
+    result = model.takeOwnScrollerColumn(winId) or result
+  else:
     result = model.returnToFloatingIfDone(winId) or result
   model.retargetWindowTag(winId)
 

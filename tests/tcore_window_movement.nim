@@ -1312,7 +1312,7 @@ suite "Core Runtime Logic: window movement":
     let geom3 = model.instructionGeom(3)
     check geom3.x >= geom2.x + geom2.w
 
-  test "Fullscreen column shows one window and hides the rest of the column":
+  test "Fullscreen and maximize move a window into its own column":
     var model = cameraModel()
     model.seedCameraWindows(3)
     model.focusExternal(1)
@@ -1324,25 +1324,59 @@ suite "Core Runtime Logic: window movement":
         .get().columnId
 
     check model.columnOf(1) == model.columnOf(2)
-    check model.columnOf(1) != model.columnOf(3)
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    check model.focusedWindowId() == 2
+    check model.columnOf(1) != model.columnOf(2)
+    check model.columnAt(tagId, 1) == model.columnOf(2)
+    check model.settledGeom(2) == model.primaryScreen()
+
+    # Both windows stay reachable by moving between columns.
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdFocusDirection, direction: Direction.DirLeft)
+    )
+    check model.focusedWindowId() == 1
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdFocusDirection, direction: Direction.DirRight)
+    )
+    check model.focusedWindowId() == 2
+
+    model.focusExternal(3)
+    discard model.updateModel(Msg(kind: MsgKind.CmdConsumeWindow))
+    model.focusExternal(3)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleMaximized))
+    check model.columnOf(3) != model.columnOf(2)
+
+  test "Fullscreen column shows one window and hides the rest of the column":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    let tagId = model.activeTag
+    proc columnOf(model: Model, id: uint32): ColumnId =
+      model
+        .placementForWindowOnTag(tagId, model.windowForExternal(ExternalWindowId(id)))
+        .get().columnId
+
     let screen = model.primaryScreen()
     model.focusExternal(2)
     discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    # Pull window 3 into the fullscreen column.
+    discard model.updateModel(Msg(kind: MsgKind.CmdConsumeWindow))
+    check model.columnOf(2) == model.columnOf(3)
     check model.settledGeom(2) == screen
     var ids = model.layoutProjection().instructions.mapIt(uint32(it.windowId))
-    check 1'u32 notin ids
+    check 3'u32 notin ids
 
     # Focusing the other window in the column shows it in the column's place.
-    model.focusExternal(1)
-    check model.settledGeom(1) == screen
+    model.focusExternal(3)
+    check model.settledGeom(3) == screen
     ids = model.layoutProjection().instructions.mapIt(uint32(it.windowId))
     check 2'u32 notin ids
 
     # From another column, the fullscreen window is the one shown.
-    model.focusExternal(3)
+    model.focusExternal(1)
     ids = model.layoutProjection().instructions.mapIt(uint32(it.windowId))
     check 2'u32 in ids
-    check 1'u32 notin ids
+    check 3'u32 notin ids
 
   test "Maximized floating window tiles until it is restored":
     var model = cameraModel()
