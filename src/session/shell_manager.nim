@@ -9,8 +9,9 @@ import ../daemon/process_runner
 import ../types/runtime_values
 import ../types/model
 import ../utils/process_options
-from posix import chmod, execvp, getppid, getuid, lstat, onSignal,
-  SIGTERM, SIGINT, SIGHUP, SIGKILL, Mode, Stat
+from posix import
+  chmod, execvp, getppid, getuid, lstat, onSignal, SIGTERM, SIGINT, SIGHUP, SIGKILL,
+  Mode, Stat
 import logs
 import ../utils/runtime_deadlines
 
@@ -34,13 +35,15 @@ type
     ownsShell*: bool
 
 proc readSocketOption(
-    fd: cint, level, option: cint, value: pointer, length: ptr cint
+  fd: cint, level, option: cint, value: pointer, length: ptr cint
 ): cint {.importc: "getsockopt", header: "<sys/socket.h>".}
 
 when defined(linux):
-  const PrSetParentDeathSignal {.importc: "PR_SET_PDEATHSIG", header: "<sys/prctl.h>".}: cint = 1
-  proc setParentDeathSignal(option: cint, signal, arg3, arg4, arg5: culong): cint {.
-    importc: "prctl", header: "<sys/prctl.h>".}
+  const PrSetParentDeathSignal {.importc: "PR_SET_PDEATHSIG", header: "<sys/prctl.h>".}:
+    cint = 1
+  proc setParentDeathSignal(
+    option: cint, signal, arg3, arg4, arg5: culong
+  ): cint {.importc: "prctl", header: "<sys/prctl.h>".}
 
 proc runManagedShell*(args: openArray[string]): int =
   if args.len < 2:
@@ -50,15 +53,20 @@ proc runManagedShell*(args: openArray[string]): int =
     return 1
   when defined(linux):
     if setParentDeathSignal(PrSetParentDeathSignal, culong(SIGKILL), 0, 0, 0) != 0:
-      stderr.writeLine("triad: failed to watch shell manager: " & osErrorMsg(osLastError()))
+      stderr.writeLine(
+        "triad: failed to watch shell manager: " & osErrorMsg(osLastError())
+      )
       return 1
   # The owner may have exited before the kernel registered the signal.
   if int(getppid()) != owner:
     return 1
   let argv = allocCStringArray(args[1 .. ^1])
-  defer: deallocCStringArray(argv)
+  defer:
+    deallocCStringArray(argv)
   discard execvp(argv[0], argv)
-  stderr.writeLine("triad: failed to execute shell " & args[1] & ": " & osErrorMsg(osLastError()))
+  stderr.writeLine(
+    "triad: failed to execute shell " & args[1] & ": " & osErrorMsg(osLastError())
+  )
   1
 
 var shutdownSignal {.volatile.}: cint
@@ -70,7 +78,9 @@ proc installShellManagerSignals() =
 proc peerUid(socket: AsyncSocket): int =
   var cred: Ucred
   var length = cint(sizeof(cred))
-  if readSocketOption(cint(socket.getFd()), SolSocket, SoPeerCred, addr cred, addr length) != 0:
+  if readSocketOption(
+    cint(socket.getFd()), SolSocket, SoPeerCred, addr cred, addr length
+  ) != 0:
     return -1
   int(cred.uid)
 
@@ -101,7 +111,8 @@ proc modelFromControlPayload(payload: JsonNode): Model =
   shells.watchdog = ShellWatchdogConfig(
     enabled: payload{"watchdog", "enabled"}.getBool(),
     fallback: payload{"watchdog", "fallback"}.getStr(),
-    exclusiveFocusTimeoutMs: int32(payload{"watchdog", "exclusiveFocusTimeoutMs"}.getInt()),
+    exclusiveFocusTimeoutMs:
+      int32(payload{"watchdog", "exclusiveFocusTimeoutMs"}.getInt()),
   )
   var model = Model(shells: shells)
   model.sessionLocked = payload{"session_locked"}.getBool()
@@ -200,7 +211,9 @@ proc handleClient(client: AsyncSocket, state: ShellManagerState) {.async.} =
         if argv.len == 0 or argv[0].len == 0:
           raise newException(ValueError, "spawn requires a command")
         let process = startProcess(
-          argv[0], args = argv[1 .. ^1], options = DetachedProcessOptions,
+          argv[0],
+          args = argv[1 .. ^1],
+          options = DetachedProcessOptions,
           env = state.model.configuredProcessEnv(),
         )
         state.apps.add(process)
@@ -208,7 +221,11 @@ proc handleClient(client: AsyncSocket, state: ShellManagerState) {.async.} =
           SessionControlKind.SpawnStarted, %*{"pid": process.processID}
         )
       except CatchableError as e:
-        let command = if argv.len > 0: argv[0] else: ""
+        let command =
+          if argv.len > 0:
+            argv[0]
+          else:
+            ""
         warn "Failed to spawn command", command = command, error = e.msg
         reply = encodeSessionControl(SessionControlKind.Error, %*{"error": e.msg})
       await client.send(reply)
@@ -222,15 +239,22 @@ proc handleClient(client: AsyncSocket, state: ShellManagerState) {.async.} =
     else:
       discard
 
-
 proc handleClientSafely(client: AsyncSocket, state: ShellManagerState) {.async.} =
   try:
     await handleClient(client, state)
   except CatchableError:
     discard
+
 proc acceptClients(listener: AsyncSocket, state: ShellManagerState) {.async.} =
   while shutdownSignal == 0:
-    let client = await listener.accept()
+    var client: AsyncSocket
+    try:
+      client = await listener.accept()
+    except CatchableError:
+      # Shutdown closes the listener while an accept is still waiting.
+      if shutdownSignal != 0:
+        return
+      raise
     asyncCheck handleClientSafely(client, state)
 
 proc socketPathExists(path: string): bool =
@@ -266,9 +290,8 @@ proc runShellManagerAsync() {.async.} =
         if fallback.isSome:
           state.selectShell(fallback.get(), "shell watchdog fallback")
         else:
-          discard state.runner.pollShellRecovery(
-            state.model, state.niriSocketPath, nowMs
-          )
+          discard
+            state.runner.pollShellRecovery(state.model, state.niriSocketPath, nowMs)
       state.runner.advanceTerminatingShells(nowMs)
       state.runner.advanceReleasedShells()
       state.runner.advanceStopCommands(nowMs)
