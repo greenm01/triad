@@ -322,38 +322,38 @@ proc focusedWindow*(model: Model): WindowId =
     return NullWindowId
   tagOpt.get().focusedWindow
 
-proc toggleFloatingFocused*(model: var Model): bool =
-  let winId = model.focusedWindow()
+proc applyWindowFloating(model: var Model, winId: WindowId, floating: bool): bool =
   let win = model.window(winId)
   if win.isNone:
     return false
-  let nextFloating = not win.get().isFloating
+  if floating and (win.get().isFullscreen or win.get().isMaximized):
+    # Fullscreen and maximize live in the tiled layout, so floating ends them.
+    # A window that came from floating goes back to where it was.
+    result = model.setWindowFullscreen(winId, false)
+    result = model.setWindowMaximized(winId, false) or result
+    model.retargetWindowTag(winId)
+    if model.returnToFloatingIfDone(winId):
+      return true
   discard model.setWindowReturnToFloating(winId, false)
-  model.setWindowFloating(
-    winId,
-    nextFloating,
-    if nextFloating:
-      model.floatingGeomForWindow(winId, win.get().parentExternalId)
-    else:
-      GeometryRect(),
-  )
+  result =
+    model.setWindowFloating(
+      winId,
+      floating,
+      if floating:
+        model.floatingGeomForWindow(winId, win.get().parentExternalId)
+      else:
+        GeometryRect(),
+    ) or result
+
+proc toggleFloatingFocused*(model: var Model): bool =
+  let winId = model.focusedWindow()
+  let win = model.window(winId)
+  win.isSome and model.applyWindowFloating(winId, not win.get().isFloating)
 
 proc setFloatingForExternal*(
     model: var Model, externalId: ExternalWindowId, floating: bool
 ): bool =
-  let winId = model.windowForExternal(externalId)
-  let win = model.window(winId)
-  if win.isNone:
-    return false
-  discard model.setWindowReturnToFloating(winId, false)
-  model.setWindowFloating(
-    winId,
-    floating,
-    if floating:
-      model.floatingGeomForWindow(winId, win.get().parentExternalId)
-    else:
-      GeometryRect(),
-  )
+  model.applyWindowFloating(model.windowForExternal(externalId), floating)
 
 proc setMaximizedForExternal*(
     model: var Model, externalId: ExternalWindowId, maximized: bool

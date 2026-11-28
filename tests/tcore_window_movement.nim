@@ -1334,6 +1334,30 @@ suite "Core Runtime Logic: window movement":
     check model.modelWindow(2).manualFloatingPosition
     check model.settledGeom(2) == floatingGeom
 
+  test "Floating a maximized or fullscreen window ends that state":
+    var model = cameraModel()
+    model.seedCameraWindows(2)
+    let floatingGeom = Rect(x: 100, y: 100, w: 400, h: 300)
+    check model.setWindowFloating(
+      model.windowForExternal(ExternalWindowId(2)), true, floatingGeom
+    )
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleMaximized))
+    check not model.modelWindow(2).isFloating
+
+    let effects = model.updateModel(Msg(kind: MsgKind.CmdToggleFloating))
+    check model.modelWindow(2).isFloating
+    check not model.modelWindow(2).isMaximized
+    check not model.modelWindow(2).returnToFloating
+    check effects.hasMaximizedEffect(2, false)
+    check model.settledGeom(2) == floatingGeom
+
+    model.focusExternal(1)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFloating))
+    check model.modelWindow(1).isFloating
+    check not model.modelWindow(1).isFullscreen
+
   test "Focusing another tiled window ends fullscreen outside the scroller":
     var model = cameraModel()
     model.seedCameraWindows(3)

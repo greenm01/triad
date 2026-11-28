@@ -116,7 +116,8 @@ ends its fullscreen.
 
 A floating window that goes fullscreen or maximizes to edges moves into the
 tiled layout, and floats again at its old size and position when it leaves
-fullscreen or maximize.
+fullscreen or maximize. Floating a fullscreen or maximized window ends that
+state first.
 
 Child windows such as dialogs stay above their parent. While a dialog has
 focus, its parent keeps its place, so a fullscreen app stays on top while you
