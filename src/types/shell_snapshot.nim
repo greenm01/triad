@@ -131,7 +131,6 @@ type
     overviewActive*: bool
     overviewSelectedWindow*: uint32
     activeScratchpadWindow*: uint32
-    activeFullscreenWindow*: uint32
     sessionLocked*: bool
     layerFocusExclusive*: bool
     layoutCycle*: seq[LayoutMode]

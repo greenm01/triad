@@ -454,31 +454,15 @@ proc addFullscreenPresentationSync(
   if not msg.kind.shouldSyncFullscreenPresentation(before, after):
     return
 
-  # River shows a fullscreen window while it, one of its dialogs, or a floating,
-  # overlay or scratchpad window above it has focus. Above several, only the
-  # one focused last is shown. When another tiled window
-  # takes focus it keeps its screen-sized place in the layout instead.
+  # River draws a fullscreen window above every other window, so it gets
+  # River's fullscreen only while it has focus. When anything else has focus,
+  # including a floating window or dialog above it, it stays fullscreen in its
+  # layout slot, where the focused window can be seen above it.
   let afterFocus = after.focusedWindowId()
-  let focusedWin = after.windowById(afterFocus)
-  let focusRoot = after.popupRoot(afterFocus)
-  let overlayFocus =
-    (afterFocus != 0'u32 and afterFocus == after.activeScratchpadWindow) or (
-      focusedWin.isSome and (
-        (focusedWin.get().isFloating and not focusedWin.get().isFullscreen) or
-        focusedWin.get().isOverlay
-      )
-    )
   for win in after.windows:
     if win.isFullscreen:
       let present =
-        if after.overviewActive or afterFocus == 0'u32:
-          false
-        elif win.id == afterFocus or (overlayFocus and win.id == focusRoot):
-          true
-        elif overlayFocus and focusRoot == afterFocus:
-          win.id == after.activeFullscreenWindow
-        else:
-          false
+        not after.overviewActive and afterFocus != 0'u32 and win.id == afterFocus
       effects.addFullscreenPresentationEffect(win, present, informed = true)
 
   for beforeWin in before.windows:

@@ -1507,7 +1507,7 @@ suite "Core Runtime Logic: window movement":
     check model.focusedWindowId() == 2
     check effects.hasInformedFullscreenEffect(1, presented = false, informed = true)
 
-  test "A floating window above several fullscreen columns shows the last one":
+  test "A floating window above fullscreen columns is not covered by them":
     var model = cameraModel()
     model.seedCameraWindows(3)
     check model.setWindowFloating(
@@ -1520,8 +1520,15 @@ suite "Core Runtime Logic: window movement":
       discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
     let effects =
       model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 3))
-    check effects.hasInformedFullscreenEffect(2, presented = true, informed = true)
+    # River draws its fullscreen windows above all others, so neither is
+    # handed to River while the floating window has focus.
+    check effects.hasInformedFullscreenEffect(2, presented = false, informed = true)
     check effects.hasInformedFullscreenEffect(1, presented = false, informed = true)
+    check model.modelWindow(1).isFullscreen
+    check model.modelWindow(2).isFullscreen
+    let refocused =
+      model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 2))
+    check refocused.hasInformedFullscreenEffect(2, presented = true, informed = true)
 
   test "Outside the scroller the fullscreen window focused last covers the tag":
     var model = cameraModel()

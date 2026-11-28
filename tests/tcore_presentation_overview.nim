@@ -500,8 +500,12 @@ suite "Core Runtime Logic: presentation overview":
 
     check fullscreenModel.focusedWindowId() == 2
     check fullscreenScratchpadEffects.hasFocusEffect(2)
-    check fullscreenScratchpadEffects.hasFullscreenEffect(1, true)
-    check not fullscreenScratchpadEffects.hasFullscreenEffect(1, false)
+    # River would draw a fullscreen window above the scratchpad, so it stays
+    # fullscreen in the strip instead.
+    check fullscreenScratchpadEffects.hasInformedFullscreenEffect(
+      1, presented = false, informed = true
+    )
+    check fullscreenModel.snapshotWindow(1).isFullscreen
 
   test "Parented popup ignores unrelated maximized backing window":
     var model = cameraModel()
@@ -565,7 +569,7 @@ suite "Core Runtime Logic: presentation overview":
     check popupGeom.w > 0
     check model.focusedWindowId() == 4
 
-  test "Floating popup preserves fullscreen presentation":
+  test "Floating popup keeps fullscreen in the strip beneath it":
     var model = initRuntimeStateFromConfig(
       Config(
         layout: LayoutConfig(
@@ -595,14 +599,17 @@ suite "Core Runtime Logic: presentation overview":
     )
     let screen = model.primaryScreen()
 
-    check not popupEffects.hasFullscreenEffect(2, false)
-    # River presents it; the strip keeps it screen-sized underneath.
+    # River would draw a fullscreen window above the popup, so it stays
+    # fullscreen and screen-sized in the strip instead.
+    check popupEffects.hasInformedFullscreenEffect(
+      2, presented = false, informed = true
+    )
     let geom2 = model.settledGeom(2)
     check geom2.w == screen.w and geom2.h == screen.h
     check model.instructionGeom(3).w > 0
     check model.focusedWindowId() == 3
 
-  test "Overlay window preserves fullscreen presentation":
+  test "Overlay window keeps fullscreen in the strip beneath it":
     var model = initRuntimeStateFromConfig(
       Config(
         layout: LayoutConfig(
@@ -634,8 +641,11 @@ suite "Core Runtime Logic: presentation overview":
     check not model
       .windowData(model.windowForExternal(ExternalWindowId(3)))
       .get().isFloating
-    check not overlayEffects.hasFullscreenEffect(2, false)
-    # River presents it; the strip keeps it screen-sized underneath.
+    # River would draw a fullscreen window above the overlay, so it stays
+    # fullscreen and screen-sized in the strip instead.
+    check overlayEffects.hasInformedFullscreenEffect(
+      2, presented = false, informed = true
+    )
     let geom2 = model.settledGeom(2)
     check geom2.w == screen.w and geom2.h == screen.h
     check model.instructionGeom(3).w > 0
