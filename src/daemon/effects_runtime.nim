@@ -14,8 +14,8 @@ import ../utils/behavior_log
 import
   capture_sessions_runtime, child_process_runtime, idle_inhibit_runtime,
   ipc_broadcast_runtime, live_restore_runtime, manage_requests,
-  output_management_runtime, process_runner, protocol_surface_runtime,
-  render_runtime, screenshot_runner, spawn_context, state, render_invalidation
+  output_management_runtime, process_runner, protocol_surface_runtime, render_runtime,
+  screenshot_runner, spawn_context, state, render_invalidation
 
 proc applyManagedSpawnPlacement(daemon: ptr TriadDaemon, eff: Effect) {.async.} =
   let client = newSessionControlClient(session_logs.stateDir() / "shell-manager.sock")
@@ -37,7 +37,10 @@ proc applyManagedSpawnPlacement(daemon: ptr TriadDaemon, eff: Effect) {.async.} 
     eff.spawnContextOutputId,
     eff.spawnContextSlot,
     $eff.spawnContextOutputId,
-    if eff.spawnCommand.len > 0: eff.spawnCommand[0] else: "",
+    if eff.spawnCommand.len > 0:
+      eff.spawnCommand[0]
+    else:
+      "",
   )
 
 proc executeWindowChangedBroadcast(daemon: var TriadDaemon, eff: Effect) =
@@ -254,7 +257,6 @@ proc executeEffect*(daemon: var TriadDaemon, eff: Effect) =
   of EffectKind.EffEnsureNextKeyEaten, EffectKind.EffCancelEnsureNextKeyEaten:
     daemon.queueManageEffect(eff)
   of EffectKind.EffStopManager:
-
     if daemon.riverManager != nil:
       daemon.riverManager.stop()
   of EffectKind.EffTriadReload:

@@ -81,12 +81,12 @@ suite "Core Runtime Logic: shell snapshot ipc":
     check minimizeUpdates.len == 1
     check minimizeUpdates[0].broadcastNiriWindowChanged
     check not minimizeEffects.anyIt(
-      it.kind == EffectKind.EffBroadcastJson and it.jsonPayload.contains("WindowsChanged")
+      it.kind == EffectKind.EffBroadcastJson and
+        it.jsonPayload.contains("WindowsChanged")
     )
 
-    let restoreEffects = model.updateModel(
-      Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 2)
-    )
+    let restoreEffects =
+      model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 2))
     let restoreUpdates = restoreEffects.filterIt(
       it.kind == EffectKind.EffBroadcastWindowChanged and it.broadcastWindowId == 2
     )
@@ -94,7 +94,8 @@ suite "Core Runtime Logic: shell snapshot ipc":
     check restoreUpdates[0].broadcastNiriWindowChanged
     check restoreEffects.hasFocusEffect(2)
     check not restoreEffects.anyIt(
-      it.kind == EffectKind.EffBroadcastJson and it.jsonPayload.contains("WindowsChanged")
+      it.kind == EffectKind.EffBroadcastJson and
+        it.jsonPayload.contains("WindowsChanged")
     )
 
   test "Niri FocusWindow restores minimized target incrementally":
@@ -120,8 +121,8 @@ suite "Core Runtime Logic: shell snapshot ipc":
     check model.snapshotWindow(2).isFocused
     check effects.hasFocusEffect(2)
     check effects.anyIt(
-      it.kind == EffectKind.EffBroadcastWindowChanged and
-        it.broadcastWindowId == 2 and it.broadcastNiriWindowChanged
+      it.kind == EffectKind.EffBroadcastWindowChanged and it.broadcastWindowId == 2 and
+        it.broadcastNiriWindowChanged
     )
 
   test "Shell snapshot exposes output refresh rate":
@@ -641,14 +642,13 @@ suite "Core Runtime Logic: shell snapshot ipc":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "st-yazi",
-              defaultWorkspaces: @[2'u32, 3'u32],
-              openNamedScratchpad: "files",
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "st-yazi",
+            defaultWorkspaces: @[2'u32, 3'u32],
+            openNamedScratchpad: "files",
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -832,21 +832,20 @@ suite "Core Runtime Logic: shell snapshot ipc":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "fixed-float",
-              openFloating: true,
-              floating: WindowRuleFloatingConfig(
-                widthRatioSet: true,
-                widthRatio: 0.25,
-                widthSet: true,
-                width: 900,
-                heightRatioSet: true,
-                heightRatio: 0.5,
-              ),
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "fixed-float",
+            openFloating: true,
+            floating: WindowRuleFloatingConfig(
+              widthRatioSet: true,
+              widthRatio: 0.25,
+              widthSet: true,
+              width: 900,
+              heightRatioSet: true,
+              heightRatio: 0.5,
+            ),
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -870,20 +869,19 @@ suite "Core Runtime Logic: shell snapshot ipc":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "bounded-float",
-              openFloating: true,
-              maxWidthSet: true,
-              maxWidth: 700,
-              minHeightSet: true,
-              minHeight: 500,
-              floating: WindowRuleFloatingConfig(
-                widthSet: true, width: 900, heightSet: true, height: 420
-              ),
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "bounded-float",
+            openFloating: true,
+            maxWidthSet: true,
+            maxWidth: 700,
+            minHeightSet: true,
+            minHeight: 500,
+            floating: WindowRuleFloatingConfig(
+              widthSet: true, width: 900, heightSet: true, height: 420
+            ),
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -1016,8 +1014,7 @@ suite "Core Runtime Logic: shell snapshot ipc":
       it.kind == EffectKind.EffBroadcastWindowChanged and it.broadcastWindowId == 120
     )
     check effects.anyIt(
-      it.kind == EffectKind.EffBroadcastWindowChanged and
-        it.broadcastNiriWindowChanged
+      it.kind == EffectKind.EffBroadcastWindowChanged and it.broadcastNiriWindowChanged
     )
     check not effects.anyIt(
       it.kind == EffectKind.EffBroadcastTriadJson and

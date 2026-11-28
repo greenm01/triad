@@ -42,11 +42,10 @@ proc configuredModel*(): Model =
         defaultMasterRatio: 0.65,
       ),
       workspaces: WorkspaceConfig(defaultCount: 3),
-      windowRules:
-        @[
-          WindowRule(appIdMatch: "float-me", openFloating: true),
-          WindowRule(appIdMatch: "qemu", keyboardShortcutsInhibit: true),
-        ],
+      windowRules: @[
+        WindowRule(appIdMatch: "float-me", openFloating: true),
+        WindowRule(appIdMatch: "qemu", keyboardShortcutsInhibit: true),
+      ],
     )
   ).model
 

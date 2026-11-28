@@ -95,18 +95,17 @@ proc compactWindowState(snapshot: ShellSnapshot, id: uint32): JsonNode =
   for win in snapshot.windows:
     if win.id != id:
       continue
-    result =
-      %*{
-        "id": win.id,
-        "workspace_idx": win.workspaceIdx,
-        "focused": win.isFocused,
-        "floating": win.isFloating,
-        "fullscreen": win.isFullscreen,
-        "maximized": win.isMaximized,
-        "minimized": win.isMinimized,
-        "app_id": win.appId,
-        "title": win.title,
-      }
+    result = %*{
+      "id": win.id,
+      "workspace_idx": win.workspaceIdx,
+      "focused": win.isFocused,
+      "floating": win.isFloating,
+      "fullscreen": win.isFullscreen,
+      "maximized": win.isMaximized,
+      "minimized": win.isMinimized,
+      "app_id": win.appId,
+      "title": win.title,
+    }
     result["tag_id"] =
       if win.tagId.isSome:
         %win.tagId.get()
@@ -204,22 +203,21 @@ proc writeRuntimeUpdateEvent(
   if not kind.shouldLogRuntimeUpdate():
     return
   let trackedIds = trackedRuntimeWindowIds(msg, before, after)
-  let payload =
-    %*{
-      "kind": $kind,
-      "dirty": dirty,
-      "collapsed": collapsed,
-      "pruned": pruned,
-      "effect_count": effects.len,
-      "effects": effects.compactRuntimeEffects(),
-      "before":
-        before.updateSnapshotSummary(beforeSessionLocked, beforeLayerFocusExclusive),
-      "after": after.updateSnapshotSummary(afterSessionLocked, afterLayerFocusExclusive),
-      "tracked_windows": {
-        "before": before.compactTrackedWindows(trackedIds),
-        "after": after.compactTrackedWindows(trackedIds),
-      },
-    }
+  let payload = %*{
+    "kind": $kind,
+    "dirty": dirty,
+    "collapsed": collapsed,
+    "pruned": pruned,
+    "effect_count": effects.len,
+    "effects": effects.compactRuntimeEffects(),
+    "before":
+      before.updateSnapshotSummary(beforeSessionLocked, beforeLayerFocusExclusive),
+    "after": after.updateSnapshotSummary(afterSessionLocked, afterLayerFocusExclusive),
+    "tracked_windows": {
+      "before": before.compactTrackedWindows(trackedIds),
+      "after": after.compactTrackedWindows(trackedIds),
+    },
+  }
   if kind.isLayoutCommand():
     payload["layout_transition"] = before.layoutTransitionPayload(after)
   writeBehaviorEvent("runtime_update", payload)

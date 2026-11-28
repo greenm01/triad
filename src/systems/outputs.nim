@@ -301,9 +301,7 @@ proc setOutputUsableForExternal*(
   discard model.syncPrimaryOutputTag()
   result = model.syncConfiguredOutputState(outputId) or result
 
-proc removeOutputForExternal*(
-    model: var Model, externalId: ExternalOutputId
-): bool =
+proc removeOutputForExternal*(model: var Model, externalId: ExternalOutputId): bool =
   if externalId == NullExternalOutputId:
     return
   let outputId = model.outputForExternal(externalId)
