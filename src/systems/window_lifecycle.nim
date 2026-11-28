@@ -278,6 +278,11 @@ proc placeRestoredWindow(
         inserted = true
         break
     if not inserted:
+      # Restored columns are matched by position, so a window that was in none
+      # of them (a floating window) goes after all of them. Appending it
+      # before they exist would hand its column to a later restored window.
+      if restoredTag.columns.len > 0:
+        discard model.ensureRestoredColumn(tagId, restoredTag, restoredTag.columns.high)
       discard model.addPlacedWindowColumn(tagId, winId)
     discard
       model.restoreWindowFramePlacement(tagId, restoredTag, restoredExternalId, winId)

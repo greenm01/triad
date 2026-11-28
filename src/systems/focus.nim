@@ -1027,22 +1027,26 @@ proc focusColumnAtEdge*(model: var Model, first: bool): bool =
         return model.focusWindow(target)
   false
 
+proc focusWindowInColumn*(model: var Model, direction: int): bool =
+  ## Focus the next focusable window above (-1) or below (1) in the column.
+  let tagId = model.activeTag
+  let pos = model.findWindowPosition(tagId, model.focusedOnActiveTag())
+  if not pos.found:
+    return false
+  let count = model.windowCountForColumn(pos.columnId)
+  var winIdx = pos.winIdx + direction
+  while winIdx >= 0 and winIdx < count:
+    let candidate = model.windowAt(pos.columnId, winIdx)
+    if model.isFocusableWindow(candidate):
+      return model.focusWindow(candidate)
+    winIdx += direction
+  false
+
 proc focusWindowOrWorkspace*(model: var Model, direction: int): bool =
   if direction == 0:
     return false
-
-  let tagId = model.activeTag
-  let focused = model.focusedOnActiveTag()
-  let pos = model.findWindowPosition(tagId, focused)
-  if pos.found:
-    let count = model.windowCountForColumn(pos.columnId)
-    var winIdx = pos.winIdx + direction
-    while winIdx >= 0 and winIdx < count:
-      let candidate = model.windowAt(pos.columnId, winIdx)
-      if model.isFocusableWindow(candidate):
-        return model.focusWindow(candidate)
-      winIdx += direction
-
+  if model.focusWindowInColumn(direction):
+    return true
   let target = model.nearestWorkspaceSlot(direction, false)
   target != 0 and model.focusWorkspaceSlot(target)
 

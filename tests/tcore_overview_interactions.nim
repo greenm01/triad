@@ -687,3 +687,17 @@ suite "Core Runtime Logic: overview interactions":
     )
     check effects.anyIt(it.kind == EffectKind.EffManageDirty)
     check model.viewport(1).targetViewportXOffset != 0.0'f32
+
+  test "Overview window-or-workspace navigation moves within a column first":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    model.focusExternal(1)
+    discard model.updateModel(Msg(kind: MsgKind.CmdConsumeWindow))
+    model.focusExternal(1)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleOverview))
+    check model.overviewActive
+
+    discard model.updateModel(Msg(kind: MsgKind.CmdFocusWindowOrWorkspaceDown))
+    check model.focusedWindowId() == 2
+    discard model.updateModel(Msg(kind: MsgKind.CmdFocusWindowOrWorkspaceUp))
+    check model.focusedWindowId() == 1

@@ -446,3 +446,37 @@ suite "Core Runtime Logic: restore identity":
     let excluded = model.snapshotWindow(3)
     check excluded.workspaceIdx == 1
     check not excluded.isFloating
+
+  test "Live restore keeps a floating window out of a later window's column":
+    var model = cameraModel()
+    model.seedCameraWindows(1)
+    model.applyMsg(Msg(kind: MsgKind.CmdFocusTag, focusTag: 2))
+    for id in [2'u32, 3'u32, 4'u32]:
+      model.applyMsg(
+        Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "app", title: $id)
+      )
+    model.focusExternal(4)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFloating))
+    let restore = parseLiveRestoreJson(model.liveRestoreJson()).get()
+
+    var restored = cameraModel()
+    restored.applyMsg(
+      Msg(kind: MsgKind.WlOutputDimensions, outputId: 0, width: 1000, height: 700)
+    )
+    restored.applyLiveRestore(restore.pendingRestoreState())
+    # The floating window comes back before the last tiled one.
+    for id in [1'u32, 2'u32, 4'u32, 3'u32]:
+      restored.applyMsg(
+        Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "app", title: $id)
+      )
+    let tagId = restored.tagForSlot(2)
+    proc columnOf(id: uint32): ColumnId =
+      restored
+        .placementForWindowOnTag(
+          tagId, restored.windowForExternal(ExternalWindowId(id))
+        )
+        .get().columnId
+
+    check columnOf(2) != columnOf(3)
+    check columnOf(4) != columnOf(3)
+    check columnOf(4) != columnOf(2)

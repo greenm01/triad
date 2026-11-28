@@ -340,13 +340,13 @@ proc applyCommand*(
   of MsgKind.CmdFocusWindowOrWorkspaceUp:
     result.dirty =
       if model.overviewActive:
-        model.focusByDirection(Direction.DirUp)
+        model.focusWindowInColumn(-1) or model.focusByDirection(Direction.DirUp)
       else:
         model.focusWindowOrWorkspace(-1)
   of MsgKind.CmdFocusWindowOrWorkspaceDown:
     result.dirty =
       if model.overviewActive:
-        model.focusByDirection(Direction.DirDown)
+        model.focusWindowInColumn(1) or model.focusByDirection(Direction.DirDown)
       else:
         model.focusWindowOrWorkspace(1)
   of MsgKind.CmdFocusTag:
