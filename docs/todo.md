@@ -9,12 +9,6 @@
 - Add optional BSP rotate/flip/circulate commands if users ask for deeper tree
   editing.
 
-## Fullscreen and maximize follow-ups
-
-- Live-check fullscreen in master-stack, where focusing another tile ends
-  fullscreen. The floating window, dialog and scratchpad cases passed on
-  2026-11-28.
-
 ## Native output mirroring
 
 **Status: blocked by stock River.** River does not currently provide either the
