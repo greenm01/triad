@@ -174,11 +174,10 @@ suite "Core Runtime Logic: restore identity":
       slot: 2,
       layoutMode: LayoutMode.Scroller,
       focusedWindow: ExternalWindowId(133),
-      columns:
-        @[
-          RestoredColumnData(windows: @[ExternalWindowId(133)], widthProportion: 0.5),
-          RestoredColumnData(windows: @[ExternalWindowId(136)], widthProportion: 0.5),
-        ],
+      columns: @[
+        RestoredColumnData(windows: @[ExternalWindowId(133)], widthProportion: 0.5),
+        RestoredColumnData(windows: @[ExternalWindowId(136)], widthProportion: 0.5),
+      ],
       targetViewportXOffset: 300.0,
       currentViewportXOffset: 120.0,
       masterCount: 1,
@@ -295,11 +294,10 @@ suite "Core Runtime Logic: restore identity":
       slot: 1,
       layoutMode: LayoutMode.Scroller,
       focusedWindow: ExternalWindowId(10),
-      columns:
-        @[
-          RestoredColumnData(windows: @[ExternalWindowId(10)], widthProportion: 0.5),
-          RestoredColumnData(windows: @[ExternalWindowId(11)], widthProportion: 0.5),
-        ],
+      columns: @[
+        RestoredColumnData(windows: @[ExternalWindowId(10)], widthProportion: 0.5),
+        RestoredColumnData(windows: @[ExternalWindowId(11)], widthProportion: 0.5),
+      ],
       masterCount: 1,
       masterSplitRatio: 0.5,
     )
@@ -395,26 +393,24 @@ suite "Core Runtime Logic: restore identity":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              matches:
-                @[
-                  WindowRuleMatcher(
-                    appIdSet: true,
-                    appId: "^org\\.gimp\\.",
-                    titleSet: true,
-                    title: "Welcome",
-                  )
-                ],
-              excludes: @[WindowRuleMatcher(titleSet: true, title: "Private")],
-              defaultWorkspace: 2,
-              openFloatingSet: true,
-              openFloating: true,
-              openFocusedSet: true,
-              openFocused: false,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            matches: @[
+              WindowRuleMatcher(
+                appIdSet: true,
+                appId: "^org\\.gimp\\.",
+                titleSet: true,
+                title: "Welcome",
+              )
+            ],
+            excludes: @[WindowRuleMatcher(titleSet: true, title: "Private")],
+            defaultWorkspace: 2,
+            openFloatingSet: true,
+            openFloating: true,
+            openFocusedSet: true,
+            openFocused: false,
+          )
+        ],
       )
     ).model
     model.applyMsg(
