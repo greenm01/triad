@@ -1403,12 +1403,11 @@ proc projectNormalTag(
       win.isMaximized and maxSupported and
       not model.columnFullWidthForWindowOnTag(tagId, focusForLayout)
     if win.isFullscreen or effectivelyMaximized:
-      result.instructions =
-        @[
-          rv.RenderInstruction(
-            windowId: model.externalWindowId(focusForLayout), geom: screen
-          )
-        ]
+      result.instructions = @[
+        rv.RenderInstruction(
+          windowId: model.externalWindowId(focusForLayout), geom: screen
+        )
+      ]
       result.frameTabBars.setLen(0)
       result.bspPreselections.setLen(0)
 
