@@ -9,6 +9,17 @@
 - Add optional BSP rotate/flip/circulate commands if users ask for deeper tree
   editing.
 
+## Fullscreen and maximize follow-ups
+
+- Live-check fullscreen with a floating window, a dialog, and the scratchpad
+  above it, and in master-stack, where focusing another tile ends fullscreen.
+
+## Session teardown
+
+- Logging out leaves startup commands such as `sunsetr` running as orphans.
+  Decide whether Triad should stop the processes it launched when the session
+  ends.
+
 ## Native output mirroring
 
 **Status: blocked by stock River.** River does not currently provide either the
