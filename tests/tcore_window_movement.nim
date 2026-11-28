@@ -1568,6 +1568,23 @@ suite "Core Runtime Logic: window movement":
     check dialog.fullyWithin(model.primaryScreen())
     check effects.hasInformedFullscreenEffect(1, presented = false, informed = true)
 
+  test "Switching to the i3 layout keeps focus and fullscreen":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    model.focusExternal(1)
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdSetNativeLayout, nativeLayout: nativeLayoutId("i3"))
+    )
+    check model.focusedWindowId() == 1
+    discard
+      model.updateModel(Msg(kind: MsgKind.CmdSetLayout, newLayout: LayoutMode.Scroller))
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdSetNativeLayout, nativeLayout: nativeLayoutId("i3"))
+    )
+    check model.focusedWindowId() == 1
+    check model.modelWindow(1).isFullscreen
+
   test "Outside the scroller the fullscreen window focused last covers the tag":
     var model = cameraModel()
     model.seedCameraWindows(3)

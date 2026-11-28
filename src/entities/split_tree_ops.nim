@@ -760,10 +760,16 @@ proc syncTagSplitTreeFromPlacement*(model: var Model, tagId: TagId): bool =
   let tagOpt = model.tags.entity(tagId)
   if tagOpt.isNone:
     return false
+  # Adding a window focuses it, so keep the focus the tag had before.
+  let focused = tagOpt.get().focusedWindow
   model.clearSplitTreeForTag(tagId)
+  var keptFocus = false
   for winId, _ in model.windowsOnTagWithId(tagId):
     if model.splitTreeWindowVisible(tagId, winId):
       result = model.addWindowToSplitTree(tagId, winId) or result
+      keptFocus = keptFocus or winId == focused
+  if keptFocus:
+    discard model.setTagFocus(tagId, focused)
 
 proc restoreTagSplitNodes*(
     model: var Model, tagId: TagId, restored: RestoredTagData
