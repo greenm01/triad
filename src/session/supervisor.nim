@@ -1,5 +1,5 @@
 import std/[asyncdispatch, os, osproc, posix, strutils]
-import logs, process_io
+import logs, process_io, session_sweep
 import ../ipc/socket
 import ../utils/runtime_deadlines
 
@@ -203,6 +203,12 @@ proc runSupervisor*(): int =
   finally:
     if not shellManager.isNil:
       terminateChild(shellManager)
+    if shutdownSignal != 0:
+      # The session is ending. Stop what Triad launched; restarts and a lost
+      # claim keep it running.
+      let stopped = sweepOwnSession()
+      if stopped > 0:
+        echo "triad-supervise: session ended; stopped ", stopped, " leftover processes"
     restoreSessionRecord(recordClaim)
     restoreSymlink(shellManagerLink)
     restoreSymlink(daemonLink)

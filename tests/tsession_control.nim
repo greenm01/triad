@@ -7,8 +7,10 @@ from std/nativesockets import AF_UNIX, SOCK_STREAM, IPPROTO_IP
 from posix import kill, Pid, SIGTERM
 import ../src/utils/runtime_deadlines
 import
-  ../src/session/
-    [logs, session_control, session_control_client, shell_manager, supervisor]
+  ../src/session/[
+    logs, session_control, session_control_client, session_sweep, shell_manager,
+    supervisor,
+  ]
 
 proc runFakeDaemon(): int =
   ## Stands in for the daemon: records the first IPC line, then exits cleanly.
@@ -243,3 +245,35 @@ exec "$TRIAD_TEST_SELF" --test-fake-daemon
     let processStat = readFile("/proc" / $pid / "stat")
     let processState = processStat[processStat.rfind(')') + 2]
     check processState notin {'Z', 'X'}
+
+suite "session sweep":
+  test "reads the session from a stat line whose command has parentheses":
+    let parsed = parseProcStat("4321 (we (ird) name) S 1 4321 4300 0 -1 4194560")
+    check parsed.ok
+    check parsed.process.pid == Pid(4321)
+    check parsed.process.session == Pid(4300)
+    check not parsed.process.zombie
+    check parseProcStat("4321 (gone) Z 1 4321 4300 0").process.zombie
+    check not parseProcStat("garbage").ok
+
+  test "stops every process left in a session, killing those that ignore TERM":
+    # A session of its own, so the sweep never reaches the test runner's.
+    let leader = startProcess(
+      "/usr/bin/setsid",
+      args = ["sh", "-c", "trap '' TERM; sleep 30 & sleep 30 & wait"],
+      options = {},
+    )
+    defer:
+      leader.close()
+    var session = Pid(0)
+    let deadline = monotonicMs() + 2000
+    while monotonicMs() < deadline:
+      let members = processesInSession(Pid(leader.processID), Pid(0))
+      if members.len >= 3:
+        session = Pid(leader.processID)
+        break
+      sleep(20)
+    check session != Pid(0)
+    check sweepSession(session, Pid(0), graceMs = 200) >= 3
+    discard leader.waitForExit(2000)
+    check processesInSession(session, Pid(0)).len == 0

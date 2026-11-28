@@ -11,14 +11,14 @@
 
 ## Fullscreen and maximize follow-ups
 
-- Live-check fullscreen with a floating window, a dialog, and the scratchpad
-  above it, and in master-stack, where focusing another tile ends fullscreen.
+- Live-check fullscreen with a dialog and the scratchpad above it, and in
+  master-stack, where focusing another tile ends fullscreen. The floating
+  window case passed on 2026-11-28.
 
 ## Session teardown
 
-- Logging out leaves startup commands such as `sunsetr` running as orphans.
-  Decide whether Triad should stop the processes it launched when the session
-  ends.
+- Live-check that logging out stops startup commands such as `sunsetr`:
+  after the next login, nothing from the previous session should remain.
 
 ## Native output mirroring
 

@@ -72,6 +72,13 @@ spawn-at-startup "waybar"
 spawn-at-startup "nm-applet" "--indicator"
 ```
 
+Startup commands, and anything a key binding launches, stop when you log out.
+Triad sends each one a TERM and, two seconds later, a KILL to any that are still
+running. This needs no service manager. A restart of Triad's shell manager or
+a live reload leaves them running. To keep a program running after logout,
+start it in a session of its own, for example with `setsid`. Programs you start
+from a terminal already run in the terminal's session.
+
 ### Shell & Bar Profiles
 
 For shell and bar configuration — profiles, Waybar, Noctalia, Wayle,
