@@ -15,11 +15,6 @@
   master-stack, where focusing another tile ends fullscreen. The floating
   window case passed on 2026-11-28.
 
-## Session teardown
-
-- Live-check that logging out stops startup commands such as `sunsetr`:
-  after the next login, nothing from the previous session should remain.
-
 ## Native output mirroring
 
 **Status: blocked by stock River.** River does not currently provide either the
