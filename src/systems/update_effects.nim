@@ -448,8 +448,12 @@ proc addFullscreenPresentationSync(
   let afterFocus = after.focusedWindowId()
   let focusedWin = after.windowById(afterFocus)
   let overlayFocus =
-    (afterFocus != 0'u32 and afterFocus == after.activeScratchpadWindow) or
-    (focusedWin.isSome and (focusedWin.get().isFloating or focusedWin.get().isOverlay))
+    (afterFocus != 0'u32 and afterFocus == after.activeScratchpadWindow) or (
+      focusedWin.isSome and (
+        (focusedWin.get().isFloating and not focusedWin.get().isFullscreen) or
+        focusedWin.get().isOverlay
+      )
+    )
   let overlayRoot =
     if overlayFocus:
       after.popupRoot(afterFocus)

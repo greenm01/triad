@@ -1241,6 +1241,42 @@ suite "Core Runtime Logic: window movement":
     model.sortStackIds(ids)
     check model.stackOrder(ids) == @[2'u32, 1'u32, 3'u32]
 
+  test "Fullscreen floating window fills the screen while it or its dialog has focus":
+    var model = configuredModel()
+    model.setupSideBySideOutputs()
+    for id in 1'u32 .. 2'u32:
+      model.applyMsg(
+        Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "app", title: $id)
+      )
+    check model.setWindowFloating(
+      model.windowForExternal(ExternalWindowId(2)),
+      true,
+      Rect(x: 100, y: 100, w: 400, h: 300),
+    )
+    model.focusExternal(2)
+    let screen = model.primaryScreen()
+    let effects = model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    check model.modelWindow(2).isFullscreen
+    check effects.anyIt(
+      it.kind == EffectKind.EffSetFullscreen and it.fsWinId == 2 and it.isFullscreen
+    )
+    check model.instructionGeom(2) == screen
+
+    model.applyMsg(
+      Msg(
+        kind: MsgKind.WlWindowCreated,
+        windowId: 3,
+        createdParentWindowId: 2,
+        appId: "pinentry",
+        title: "Passphrase",
+      )
+    )
+    check model.focusedWindowId() == 3
+    check model.instructionGeom(2) == screen
+
+    model.focusExternal(1)
+    check model.instructionGeom(2) == Rect(x: 100, y: 100, w: 400, h: 300)
+
   test "Focus switches between floating and tiled windows by recency":
     var model = configuredModel()
     model.setupSideBySideOutputs()

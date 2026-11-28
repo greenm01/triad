@@ -94,7 +94,8 @@ From bottom to top:
 2. Floating windows, most recently focused on top.
 3. The visible scratchpad.
 4. A fullscreen window that has focus. It covers floating windows; once it
-   loses focus it drops back to its own layer.
+   loses focus it drops back to its own layer. A floating window can go
+   fullscreen too; when it loses focus it returns to its floating size.
 5. Windows a window rule marks as overlay or unmanaged global.
 6. The overview highlight and the window you are dragging.
 

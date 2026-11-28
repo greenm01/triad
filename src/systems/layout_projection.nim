@@ -212,6 +212,9 @@ proc addFloatingInstructions(
     geomByWindow[instr.windowId] = instr.geom
 
   for item in floating:
+    # A presented fullscreen window already has its screen geometry.
+    if geomByWindow.hasKey(model.externalWindowId(item.id)):
+      continue
     var geom = item.win.floatingGeom
     if item.win.parentExternalId != NullExternalWindowId and
         model.parentedRoleFor(item.win) == rv.ParentedRole.Dialog:
@@ -1100,12 +1103,14 @@ proc preserveBackingPresentation(
   for winId, win in model.windowsOnTagWithId(model.activeTag):
     if scopedRoot != NullWindowId and winId != scopedRoot:
       continue
-    if win.windowAdmitted() and not win.isFloating and not win.isMinimized and (
-      win.isFullscreen or (
-        win.isMaximized and maxSupported and
-        not model.columnFullWidthForWindowOnTag(model.activeTag, winId)
-      )
-    ):
+    if not win.windowAdmitted() or win.isMinimized:
+      continue
+    # A floating window keeps fullscreen only as the root of the focused dialog.
+    let fullscreen = win.isFullscreen and (not win.isFloating or winId == scopedRoot)
+    let maximized =
+      not win.isFloating and win.isMaximized and maxSupported and
+      not model.columnFullWidthForWindowOnTag(model.activeTag, winId)
+    if fullscreen or maximized:
       instructions.upsertInstruction(
         rv.RenderInstruction(windowId: model.externalWindowId(winId), geom: screen)
       )
@@ -1272,8 +1277,11 @@ proc focusIsOverlayForProjection(
   if includeScratchpad and model.activeScratchpadWindow() != NullWindowId:
     return true
   let focusedOpt = model.windowData(focused)
-  focusedOpt.isSome and focusedOpt.get().windowAdmitted() and
-    (focusedOpt.get().isFloating or focusedOpt.get().isOverlay)
+  # A floating window that is itself fullscreen is presented, not overlaid.
+  focusedOpt.isSome and focusedOpt.get().windowAdmitted() and (
+    (focusedOpt.get().isFloating and not focusedOpt.get().isFullscreen) or
+    focusedOpt.get().isOverlay
+  )
 
 proc projectNormalTag(
     model: Model,
