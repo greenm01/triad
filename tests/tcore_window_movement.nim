@@ -1,6 +1,7 @@
 import std/math
 import tcore_support
 import ../src/core/[layout_selection_codec, native_layout_codec]
+from ../src/systems/floating_geometry import fullyWithin
 import ../src/systems/[daemon_view, window_stacking]
 import ../src/systems/runtime
 import ../src/types/janet_layouts
@@ -1529,6 +1530,43 @@ suite "Core Runtime Logic: window movement":
     let refocused =
       model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 2))
     check refocused.hasInformedFullscreenEffect(2, presented = true, informed = true)
+
+  test "A dialog opens over a fullscreen window that covers the bar area":
+    var model = cameraModel()
+    model.applyMsg(
+      Msg(kind: MsgKind.WlOutputDimensions, outputId: 1, width: 1000, height: 700)
+    )
+    model.applyMsg(Msg(kind: MsgKind.WlOutputName, nameOutputId: 1, outputName: "DP-1"))
+    model.applyMsg(
+      Msg(kind: MsgKind.WlWindowCreated, windowId: 1, appId: "browser", title: "1")
+    )
+    model.applyMsg(
+      Msg(
+        kind: MsgKind.WlOutputUsable,
+        usableOutputId: 1,
+        usableX: 0,
+        usableY: 34,
+        usableW: 1000,
+        usableH: 666,
+      )
+    )
+    model.focusExternal(1)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    check model.settledGeom(1) == Rect(x: 0, y: 0, w: 1000, h: 700)
+    let effects = model.updateModel(
+      Msg(
+        kind: MsgKind.WlWindowCreated,
+        windowId: 9,
+        createdParentWindowId: 1,
+        appId: "xdg-desktop-portal-gtk",
+        title: "Save File",
+      )
+    )
+    check model.focusedWindowId() == 9
+    let dialog = model.instructionGeom(9)
+    check dialog.w > 0 and dialog.h > 0
+    check dialog.fullyWithin(model.primaryScreen())
+    check effects.hasInformedFullscreenEffect(1, presented = false, informed = true)
 
   test "Outside the scroller the fullscreen window focused last covers the tag":
     var model = cameraModel()

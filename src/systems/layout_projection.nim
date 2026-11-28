@@ -194,7 +194,12 @@ proc addFloatingInstructions(
     screen: rv.Rect,
     instructions: var seq[rv.RenderInstruction],
     focusRoot: core_types.WindowId = NullWindowId,
+    parentArea = rv.Rect(),
 ) =
+  ## A dialog shows only while its parent is fully in `parentArea`, which
+  ## defaults to `screen`. Pass the whole output where a fullscreen parent may
+  ## cover the bar area.
+  let parentArea = if parentArea.w > 0 and parentArea.h > 0: parentArea else: screen
   let activeRoot =
     if focusRoot != NullWindowId:
       model.popupRoot(focusRoot)
@@ -224,7 +229,7 @@ proc addFloatingInstructions(
       if not geomByWindow.hasKey(parentId):
         continue
       let parentGeom = geomByWindow[parentId]
-      if not parentGeom.fullyWithin(screen):
+      if not parentGeom.fullyWithin(parentArea):
         continue
       if item.win.manualFloatingPosition:
         geom =
@@ -1419,11 +1424,12 @@ proc projectNormalTag(
       ]
       result.frameTabBars.setLen(0)
       result.bspPreselections.setLen(0)
-  model.fillOutputWithFullscreen(
-    result.instructions, screen, model.tagOutputArea(tagId, screen)
-  )
+  let outputArea = model.tagOutputArea(tagId, screen)
+  model.fillOutputWithFullscreen(result.instructions, screen, outputArea)
 
-  model.addFloatingInstructions(tagId, screen, result.instructions, focusForLayout)
+  model.addFloatingInstructions(
+    tagId, screen, result.instructions, focusForLayout, parentArea = outputArea
+  )
   if includeUnmanagedGlobals:
     model.addUnmanagedGlobalInstructions(screen, result.instructions)
 
