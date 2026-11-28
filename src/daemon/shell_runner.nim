@@ -48,6 +48,7 @@ type
     niriSocketPath*: string
     reason*: string
     waitProfile*: string
+
   ShellRunner* = object
     ownerPid*: int
     workspaceDisplay: string
@@ -188,16 +189,15 @@ proc shellBehaviorPayload(
     reason: string,
     extra: JsonNode = nil,
 ): JsonNode =
-  result =
-    %*{
-      "reason": reason,
-      "enabled": shells.enabled,
-      "active": shells.active,
-      "profile": profile.name,
-      "launch": profile.launch,
-      "stop": profile.stop,
-      "niri_compat": profile.niriCompat,
-    }
+  result = %*{
+    "reason": reason,
+    "enabled": shells.enabled,
+    "active": shells.active,
+    "profile": profile.name,
+    "launch": profile.launch,
+    "stop": profile.stop,
+    "niri_compat": profile.niriCompat,
+  }
   if extra != nil and extra.kind == JObject:
     for key, value in extra.pairs:
       result[key] = value
@@ -249,7 +249,11 @@ proc prepareWorkspaceDisplay(env: StringTableRef, niriSocketPath: string): strin
   if runtime.len == 0 or upstream.len == 0:
     return
   let helper = findExe(getAppFilename().parentDir() / "triad-wayland-proxy")
-  let executable = if helper.len > 0: helper else: findExe("triad-wayland-proxy")
+  let executable =
+    if helper.len > 0:
+      helper
+    else:
+      findExe("triad-wayland-proxy")
   if executable.len == 0:
     return
 
@@ -261,9 +265,14 @@ proc prepareWorkspaceDisplay(env: StringTableRef, niriSocketPath: string): strin
   if niriSocketPath.len > 0:
     proxyEnv["TRIAD_NIRI_SOCKET"] = niriSocketPath
   try:
-    let process = startProcess(executable, args = @["prepare", "--socket", socketPath],
-      env = proxyEnv, options = InheritedProcessOptions)
-    defer: process.close()
+    let process = startProcess(
+      executable,
+      args = @["prepare", "--socket", socketPath],
+      env = proxyEnv,
+      options = InheritedProcessOptions,
+    )
+    defer:
+      process.close()
     let status = process.pollProcessExitCode(2000)
     if status == 0 and unixPathIsSocket(socketPath):
       return display
@@ -392,7 +401,9 @@ proc advanceStopCommands*(runner: var ShellRunner, nowMs = currentRuntimeMs()) =
     dec index
   runner.flushPendingShellSwitch()
 
-proc cancelPendingLaunch(runner: var ShellRunner, profile: ShellProfileConfig, reason: string) =
+proc cancelPendingLaunch(
+    runner: var ShellRunner, profile: ShellProfileConfig, reason: string
+) =
   if not runner.pendingLaunchActive or runner.pendingLaunch.profile.name != profile.name:
     return
   let launch = runner.pendingLaunch
@@ -438,7 +449,6 @@ proc releaseTrackedShell*(runner: var ShellRunner, reason: string) =
   runner.releasedPids.add(int32(pid))
   runner.trackedShellName = ""
 
-
 proc advanceReleasedShells*(runner: var ShellRunner) =
   var index = 0
   while index < runner.releasedPids.len:
@@ -446,7 +456,6 @@ proc advanceReleasedShells*(runner: var ShellRunner) =
       runner.releasedPids.delete(index)
     else:
       inc index
-
 
 proc stopShellProfile(
     runner: var ShellRunner,
@@ -575,7 +584,11 @@ proc spawnShellProfile(
     let p =
       if runner.ownerPid > 0:
         # Keep using the running manager's executable across a live binary replacement.
-        let launcher = when defined(linux): "/proc/self/exe" else: getAppFilename()
+        let launcher =
+          when defined(linux):
+            "/proc/self/exe"
+          else:
+            getAppFilename()
         startProcess(
           launcher,
           args = @["run-managed-shell", $runner.ownerPid] & profile.launch,
@@ -584,8 +597,10 @@ proc spawnShellProfile(
         )
       else:
         startProcess(
-          profile.launch[0], args = profile.launch.commandArgs(),
-          env = env, options = InheritedProcessOptions,
+          profile.launch[0],
+          args = profile.launch.commandArgs(),
+          env = env,
+          options = InheritedProcessOptions,
         )
     if runner.pendingLaunchActive:
       let nowMs = currentRuntimeMs()
@@ -672,8 +687,7 @@ proc advanceShellLifecycle*(
   let code = launch.process.peekExitCode()
   if code != -1:
     runner.pendingLaunchActive = false
-    let eventName =
-      if code == 0: "shell_spawn_handoff" else: "shell_spawn_exited"
+    let eventName = if code == 0: "shell_spawn_handoff" else: "shell_spawn_exited"
     writeShellBehaviorEvent(
       eventName,
       launch.shells,
@@ -812,10 +826,7 @@ proc pollShellWatchdog*(
   some(fallback)
 
 proc finishRecoveryAttempt(
-    runner: var ShellRunner,
-    model: Model,
-    niriSocketPath: string,
-    nowMs: int64,
+    runner: var ShellRunner, model: Model, niriSocketPath: string, nowMs: int64
 ): bool =
   let active = model.activeShellProfile()
   if active.profile.isNone:
@@ -937,7 +948,6 @@ proc pollShellRecovery*(
     model, active.shells, active.profile.get(), niriSocketPath, attemptReason
   )
   result = true
-
 
   let delayMs = runner.recoveryAttempts.recoveryDelayMs()
   runner.nextRecoveryMs = nowMs + delayMs
