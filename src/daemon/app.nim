@@ -11,6 +11,7 @@ import
     session_control,
     session_control_client,
     shell_manager,
+    startup_progress,
     supervisor,
   ]
 import ../types/[model, shell_snapshot]
@@ -943,6 +944,15 @@ proc sendSessionReadyOnce() {.async.} =
 
 proc sendStartupCommandsOnce() {.async.} =
   let commands = daemon.runtimeState.model.startupCommands
+  # Resume where an earlier daemon in this session stopped, so a live reload
+  # or restart doesn't run the commands again.
+  let progressPath = startupProgressPath()
+  let progress = readStartupProgress(progressPath)
+  if progress.done:
+    startupCommandsSent = true
+    startupCommandsSending = false
+    return
+  startupCommandIndex = max(startupCommandIndex, progress.next)
   while startupCommandIndex < commands.len:
     let reply = await wmSessionControl.requestSessionControl(
       SessionControlKind.Spawn,
@@ -953,8 +963,10 @@ proc sendStartupCommandsOnce() {.async.} =
     if reply == nil:
       break
     inc startupCommandIndex
+    progressPath.writeStartupProgress(StartupProgress(next: startupCommandIndex))
   if startupCommandIndex >= commands.len:
     startupCommandsSent = true
+    progressPath.writeStartupProgress(StartupProgress(done: true))
   startupCommandsSending = false
 
 proc main*(): int =

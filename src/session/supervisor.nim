@@ -1,5 +1,5 @@
 import std/[asyncdispatch, os, osproc, posix, strutils]
-import logs, process_io, session_sweep
+import logs, process_io, session_sweep, startup_progress
 import ../ipc/socket
 import ../utils/runtime_deadlines
 
@@ -209,6 +209,7 @@ proc runSupervisor*(): int =
       let stopped = sweepOwnSession()
       if stopped > 0:
         echo "triad-supervise: session ended; stopped ", stopped, " leftover processes"
+      clearStartupProgress(startupProgressPath(sessionId))
     restoreSessionRecord(recordClaim)
     restoreSymlink(shellManagerLink)
     restoreSymlink(daemonLink)

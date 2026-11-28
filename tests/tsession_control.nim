@@ -9,7 +9,7 @@ import ../src/utils/runtime_deadlines
 import
   ../src/session/[
     logs, session_control, session_control_client, session_sweep, shell_manager,
-    supervisor,
+    startup_progress, supervisor,
   ]
 
 proc runFakeDaemon(): int =
@@ -277,3 +277,22 @@ suite "session sweep":
     check sweepSession(session, Pid(0), graceMs = 200) >= 3
     discard leader.waitForExit(2000)
     check processesInSession(session, Pid(0)).len == 0
+
+suite "startup progress":
+  test "startup commands are recorded once per session":
+    let dir = createTempDir("triad-startup-", "")
+    defer:
+      removeDir(dir)
+    check startupProgressPath("", dir) == ""
+    let path = startupProgressPath("20261128-1-2", dir)
+    check path == dir / "triad-startup-20261128-1-2"
+    # A new session has run nothing yet.
+    check readStartupProgress(path) == StartupProgress()
+    path.writeStartupProgress(StartupProgress(next: 2))
+    check readStartupProgress(path) == StartupProgress(next: 2)
+    path.writeStartupProgress(StartupProgress(done: true))
+    check readStartupProgress(path).done
+    # Another session keeps its own record.
+    check readStartupProgress(startupProgressPath("other", dir)) == StartupProgress()
+    clearStartupProgress(path)
+    check not fileExists(path)
