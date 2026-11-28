@@ -156,11 +156,28 @@ proc updateWindowDimensionsHintForExternal*(
   else:
     result = model.applyFixedSizeFloatingPolicy(winId) or result
 
+proc firstPolicyColumnPosition(
+    model: Model, winId: WindowId
+): tuple[found: bool, tagId: TagId, columnId: ColumnId] =
+  let position = model.firstWindowPosition(winId)
+  if not position.found:
+    return (false, NullTagId, NullColumnId)
+  let tagOpt = model.tagData(position.tagId)
+  if tagOpt.isNone or tagOpt.get().customLayoutId.layoutIdString().len > 0 or
+      tagOpt.get().nativeLayoutId.nativeLayoutIdString().len > 0 or
+      tagOpt.get().layoutMode notin {LayoutMode.Scroller, LayoutMode.VerticalScroller}:
+    return (false, NullTagId, NullColumnId)
+  let placement = model.placementForWindowOnTag(position.tagId, winId)
+  if placement.isNone:
+    return (false, NullTagId, NullColumnId)
+  (true, position.tagId, placement.get().columnId)
+
 proc enterScreenSizedState(model: var Model, winId: WindowId): bool =
   ## Fullscreen and maximize-to-edges live in the tiled layout, as in niri. A
   ## floating window moves there and remembers to float again afterwards.
   let win = model.window(winId)
-  if win.isNone or not win.get().isFloating:
+  if win.isNone or not win.get().isFloating or win.get().isUnmanagedGlobal or
+      model.windowTagMask(winId) == EmptyTagMask:
     return false
   result = model.setWindowFloating(winId, false)
   if win.get().manualFloatingPosition:
@@ -171,15 +188,8 @@ proc enterScreenSizedState(model: var Model, winId: WindowId): bool =
 proc takeOwnScrollerColumn(model: var Model, winId: WindowId): bool =
   ## A screen-sized window shows alone in its column, so give it a column of
   ## its own; otherwise the windows it shares one with could not be reached.
-  let position = model.firstWindowPosition(winId)
-  if not position.found:
-    return false
-  let tagOpt = model.tagData(position.tagId)
-  if tagOpt.isNone or tagOpt.get().customLayoutId.layoutIdString().len > 0 or
-      tagOpt.get().nativeLayoutId.nativeLayoutIdString().len > 0 or
-      tagOpt.get().layoutMode notin {LayoutMode.Scroller, LayoutMode.VerticalScroller}:
-    return false
-  model.expelWindowToOwnColumn(position.tagId, winId)
+  let position = model.firstPolicyColumnPosition(winId)
+  position.found and model.expelWindowToOwnColumn(position.tagId, winId)
 
 proc retargetWindowTag(model: var Model, winId: WindowId) =
   let position = model.firstWindowPosition(winId)
@@ -238,22 +248,6 @@ proc maximizePolicyFor(
     ruleMatch.rule.maximizePolicy
   else:
     WindowRuleMaximizePolicy.Edge
-
-proc firstPolicyColumnPosition(
-    model: Model, winId: WindowId
-): tuple[found: bool, tagId: TagId, columnId: ColumnId] =
-  let position = model.firstWindowPosition(winId)
-  if not position.found:
-    return (false, NullTagId, NullColumnId)
-  let tagOpt = model.tagData(position.tagId)
-  if tagOpt.isNone or tagOpt.get().customLayoutId.layoutIdString().len > 0 or
-      tagOpt.get().nativeLayoutId.nativeLayoutIdString().len > 0 or
-      tagOpt.get().layoutMode notin {LayoutMode.Scroller, LayoutMode.VerticalScroller}:
-    return (false, NullTagId, NullColumnId)
-  let placement = model.placementForWindowOnTag(position.tagId, winId)
-  if placement.isNone:
-    return (false, NullTagId, NullColumnId)
-  (true, position.tagId, placement.get().columnId)
 
 proc setPolicyColumnFullWidth(
     model: var Model, winId: WindowId, fullWidth: bool
@@ -437,21 +431,10 @@ proc toggleKeyboardShortcutsInhibitFocused*(model: var Model): bool =
   let winId = model.focusedWindow()
   winId != NullWindowId and model.toggleWindowKeyboardShortcutsInhibit(winId)
 
-proc isAncestorWindow(model: Model, ancestor, winId: WindowId): bool =
-  var current = winId
-  for _ in 0 ..< 64:
-    let win = model.window(current)
-    if win.isNone or win.get().parentExternalId == NullExternalWindowId:
-      return false
-    current = model.windowForExternal(win.get().parentExternalId)
-    if current == ancestor:
-      return true
-  false
-
 proc endFullscreenUnderTiledFocus*(model: var Model): bool =
   ## Outside the scroller a fullscreen window covers its workspace, so focusing
   ## another tiled window there ends that fullscreen, as Hyprland does by
-  ## default. Floating windows and the fullscreen window's own dialogs keep it.
+  ## default. Floating windows, including its own dialogs, keep it.
   let focused = model.focusedWindow()
   let win = model.window(focused)
   if win.isNone or win.get().isFloating or win.get().isOverlay:
@@ -461,8 +444,7 @@ proc endFullscreenUnderTiledFocus*(model: var Model): bool =
     return false
   var covered: seq[WindowId] = @[]
   for winId, other in model.windowsOnTagWithId(position.tagId):
-    if winId != focused and other.isFullscreen and not other.isFloating and
-        not model.isAncestorWindow(winId, focused):
+    if winId != focused and other.isFullscreen and not other.isFloating:
       covered.add(winId)
   for winId in covered:
     result = model.applyWindowFullscreen(winId, false, NullExternalOutputId) or result

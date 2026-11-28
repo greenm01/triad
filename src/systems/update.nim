@@ -264,7 +264,8 @@ proc updateInPlace*(
   let maintenance = model.applyUpdateMaintenance(msg.kind)
   if maintenance.collapsed or maintenance.pruned or maintenance.outputCovered:
     dirty = true
-  if model.modelFocusedWindowId() != beforeFocus:
+  if not model.overviewActive and
+      (beforeOverview or model.modelFocusedWindowId() != beforeFocus):
     dirty = model.endFullscreenUnderTiledFocus() or dirty
   if dirty and msg.kind != MsgKind.CmdTick and model.windowRuleStateMatchersEnabled():
     dirty = model.refreshWindowRuleDerivedState() or dirty

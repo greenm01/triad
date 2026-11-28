@@ -1443,6 +1443,96 @@ suite "Core Runtime Logic: window movement":
     check effects.hasInformedFullscreenEffect(2, presented = false, informed = false)
     check model.layoutProjection().instructions.len == 3
 
+  test "Unfocused fullscreen window does not cover a focused tile":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdSetLayout, newLayout: LayoutMode.MasterStack)
+    )
+    model.focusExternal(3)
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdToggleFullscreenById, fullscreenWindowId: 2)
+    )
+    check model.modelWindow(2).isFullscreen
+    check model.layoutProjection().instructions.len == 3
+    check model.instructionGeom(3) != model.primaryScreen()
+
+  test "Browsing the overview keeps fullscreen until the overview closes":
+    var model = cameraModel()
+    model.seedCameraWindows(3)
+    discard model.updateModel(
+      Msg(kind: MsgKind.CmdSetLayout, newLayout: LayoutMode.MasterStack)
+    )
+    model.focusExternal(2)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    discard model.updateModel(Msg(kind: MsgKind.CmdOpenOverview))
+    discard model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 3))
+    check model.modelWindow(2).isFullscreen
+    discard model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 2))
+    discard model.updateModel(Msg(kind: MsgKind.CmdCloseOverview))
+    check model.modelWindow(2).isFullscreen
+
+    discard model.updateModel(Msg(kind: MsgKind.CmdOpenOverview))
+    discard model.updateModel(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 3))
+    discard model.updateModel(Msg(kind: MsgKind.CmdCloseOverview))
+    check not model.modelWindow(2).isFullscreen
+
+  test "Fullscreen parent is not presented over its focused tiled child":
+    var model = initRuntimeStateFromConfig(
+      Config(
+        layout: LayoutConfig(gaps: 10, defaultColumnWidth: 0.7),
+        workspaces: WorkspaceConfig(defaultCount: 3),
+        windowRules:
+          @[WindowRule(appIdMatch: "child", openFloatingSet: true, openFloating: false)],
+      )
+    ).model
+    model.applyMsg(
+      Msg(kind: MsgKind.WlOutputDimensions, outputId: 0, width: 1000, height: 700)
+    )
+    model.applyMsg(
+      Msg(kind: MsgKind.WlWindowCreated, windowId: 1, appId: "app", title: "Parent")
+    )
+    model.focusExternal(1)
+    discard model.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    let effects = model.updateModel(
+      Msg(
+        kind: MsgKind.WlWindowCreated,
+        windowId: 2,
+        createdParentWindowId: 1,
+        appId: "child",
+        title: "Child",
+      )
+    )
+    check not model.snapshotWindow(2).isFloating
+    check model.focusedWindowId() == 2
+    check effects.hasInformedFullscreenEffect(1, presented = false, informed = true)
+
+  test "Fullscreen scratchpad window stays floating":
+    var model = configuredModel()
+    model.setupSideBySideOutputs()
+    for id in 1'u32 .. 2'u32:
+      model.applyMsg(
+        Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "app", title: $id)
+      )
+    check model.setWindowFloating(
+      model.windowForExternal(ExternalWindowId(2)),
+      true,
+      Rect(x: 100, y: 100, w: 400, h: 300),
+    )
+    model.focusExternal(2)
+    model.applyMsg(Msg(kind: MsgKind.CmdMoveToScratchpad))
+    model.applyMsg(Msg(kind: MsgKind.CmdToggleScratchpad))
+    check model.focusedWindowId() == 2
+    model.applyMsg(
+      Msg(
+        kind: MsgKind.WlWindowFullscreenRequested,
+        fullscreenRequestId: 2,
+        fullscreenOutputId: 0,
+      )
+    )
+    check model.modelWindow(2).isFullscreen
+    check model.modelWindow(2).isFloating
+
   test "Focus switches between floating and tiled windows by recency":
     var model = configuredModel()
     model.setupSideBySideOutputs()

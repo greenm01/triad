@@ -113,10 +113,11 @@ dialogs, or a floating window above it has focus.
 
 In the other layouts a fullscreen window covers its workspace. Focusing a
 floating window keeps it fullscreen underneath; focusing another tiled window
-ends its fullscreen.
+ends its fullscreen. Browsing the overview ends it only if you leave the
+overview on another tiled window.
 
 A floating window that goes fullscreen or maximizes to edges moves into the
-tiled layout, and floats again at its old size and position when it leaves
+tiled layout (scratchpad windows stay floating), and floats again at its old size and position when it leaves
 fullscreen or maximize. Floating a fullscreen or maximized window ends that
 state first.
 

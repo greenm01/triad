@@ -473,7 +473,7 @@ proc addFullscreenPresentationSync(
       let present =
         if after.overviewActive or afterFocus == 0'u32:
           false
-        elif win.id == afterFocus or win.id == focusRoot:
+        elif win.id == afterFocus or (overlayFocus and win.id == focusRoot):
           true
         elif overlayFocus and focusRoot == afterFocus:
           not win.isFloating and not win.isOverlay and after.windowOnActiveWorkspace(
