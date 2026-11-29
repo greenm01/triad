@@ -106,8 +106,7 @@ For Waybar's `niri/workspaces` module or other Niri modules, set
 ### Noctalia
 
 For stock Noctalia 5.6, use the `noctalia` profile above. Niri-compatible IPC
-supplies additional window and application metadata to Noctalia. The
-Triad-native Noctalia fork can read that metadata directly from Triad.
+supplies additional window and application metadata to Noctalia.
 
 Set label preferences in a TOML file under `~/.config/noctalia/`:
 

@@ -92,7 +92,7 @@ what matters for an `ext-workspace-v1` integration.
 
 | Shell or bar | Current README path | ext-workspace-v1 status | Triad note |
 | :--- | :--- | :--- | :--- |
-| [Noctalia v5](https://github.com/noctalia-dev/noctalia) | Native IPC in the [Triad fork](https://github.com/greenm01/noctalia-shell/tree/triad-native-ipc-v5). Upstream 5.6 detects the Niri socket. | Upstream 5.6 has an `ext-workspace-v1` backend. | Triad uses the installed proxy for managed shell launches on River builds that lack native workspace support. |
+| [Noctalia v5](https://github.com/noctalia-dev/noctalia) | `ext-workspace-v1`. Upstream 5.6 also reads window metadata from the Niri socket. | Upstream 5.6 has an `ext-workspace-v1` backend. | Triad uses the installed proxy for managed shell launches on River builds that lack native workspace support. |
 | [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell) | Niri IPC; native IPC fork/PR pending | Documented for workspace integration | Good target for the standard workspace path. |
 | [Waybar](https://github.com/Alexays/Waybar) | Niri IPC; native IPC fork/PR pending | Uses `ext/workspaces` | Verified with Waybar 0.15. |
 | [Wayle](https://github.com/wayle-rs/wayle) | Niri IPC; native IPC fork/PR pending | Not confirmed in public docs | Track as a later shell target. Current public docs describe compositor-specific workspace modules. |

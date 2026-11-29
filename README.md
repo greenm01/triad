@@ -21,7 +21,7 @@ The layout model supports algorithmic tiling, scrollable strips, BSP trees, and 
 ### Features
 
 * **Crash-resilient:** Layout errors never reach the compositor.
-* **Shell-ready:** Native IPC, Niri-compatible IPC, and an [`ext-workspace-v1` bridge](docs/ext-workspace-v1.md) for workspace buttons on River builds that lack the protocol.
+* **Shell-ready:** Standard `ext-workspace-v1` workspace buttons, with a [bridge](docs/ext-workspace-v1.md) for River builds that lack the protocol, plus Niri-compatible IPC.
 * **Dynamic Workspaces:** Triad spawns workspaces when you need them and prunes them when you don't.
 * **Smooth Motion:** Configurable frame pacing and exponential easing for window movement.
 * **Scratchpads:** Utility windows manage as centered overlays.
@@ -43,19 +43,19 @@ You can also use Janet to write custom layouts. See [docs/tiling_wm_categories.m
 
 ### Shell Support
 
-Triad exposes its own state socket for native integrations. It can also launch shell profiles with a compatibility socket for shells that consume Niri's workspace IPC.
+Shells and bars show Triad workspaces through the standard `ext-workspace-v1` protocol. Clients can list, create, activate, deactivate, move, and remove workspaces according to the advertised capabilities. Triad supplies the protocol on River builds that lack it: when the [proxy helper](docs/ext-workspace-v1.md) is installed, Triad starts it automatically for managed shells as needed and uses River's implementation when available.
 
-Triad supplies `ext-workspace-v1` on River builds that lack it. Standard Wayland clients can list, create, activate, deactivate, move, and remove workspaces according to the advertised capabilities. It works with stock Noctalia and Waybar's `ext/workspaces` module. When the [proxy helper](docs/ext-workspace-v1.md) is installed, Triad starts it automatically for managed shells as needed and uses River's implementation when available.
+For shells that read Niri's IPC, Triad can also give a shell profile a Niri-compatible socket. Triad's own state socket remains available for scripts and other tools.
 
-| Shell | Native IPC | Niri IPC |
+| Shell | ext-workspace-v1 | Niri IPC |
 | :--- | :--- | :--- |
-| [Noctalia v5](https://github.com/noctalia-dev/noctalia) | [Triad fork](https://github.com/greenm01/noctalia-shell/tree/triad-native-ipc-v5) | Upstream 5.6 detects the socket. |
-| [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell) | No, fork/PR pending | Yes |
-| [Waybar](https://github.com/Alexays/Waybar) | No, fork/PR pending | Yes |
-| [Wayle](https://github.com/wayle-rs/wayle) | No, fork/PR pending | Yes |
-| [Ironbar](https://github.com/JakeStanger/ironbar) | No, fork/PR pending | Yes |
+| [Noctalia v5](https://github.com/noctalia-dev/noctalia) | Yes, stock 5.6 | Optional, adds window and app metadata |
+| [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell) | Documented upstream, not yet tested with Triad | Yes |
+| [Waybar](https://github.com/Alexays/Waybar) | Yes, `ext/workspaces` (tested with 0.15) | Yes, `niri/workspaces` |
+| [Wayle](https://github.com/wayle-rs/wayle) | Not confirmed | Yes |
+| [Ironbar](https://github.com/JakeStanger/ironbar) | Not confirmed | Yes |
 
-Set `niri-compat #true` only for profiles using the Niri IPC path. For native IPC profiles, leave `niri-compat #false` so Triad does not start the compatibility socket.
+Set `niri-compat #true` only for profiles that use the Niri IPC path. Profiles that rely on `ext-workspace-v1` alone can leave it `#false`, so Triad does not start the compatibility socket.
 
 ### Installation
 

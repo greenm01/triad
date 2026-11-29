@@ -367,9 +367,8 @@ Triad does not install Noctalia. Install Noctalia first, then add a Triad shell
 profile that launches its command.
 
 Stock Noctalia 5.6 uses `ext-workspace-v1` for workspace buttons and can read
-additional shell metadata over Niri-compatible IPC. Use
-`niri-compat #true` for the stock build and `#false` for the
-[Triad-native fork](https://github.com/greenm01/noctalia-shell/tree/triad-native-ipc-v5).
+additional window and application metadata over Niri-compatible IPC, which
+`niri-compat #true` enables.
 
 If `noctalia` is on `PATH`, enable a profile in
 `~/.config/triad/config.kdl`:
