@@ -257,7 +257,7 @@ proc loopWaitTimeoutMs(daemon: TriadDaemon, nowMs: int64): int =
     result = max(1, int(max(1'i64, tickInterval - elapsedMs)))
   if daemon.configReloadDebouncer.pending:
     result = min(result, max(1, int(daemon.configReloadDebouncer.deadlineMs - nowMs)))
-  let cursorSampleMs = daemon.nextCursorPositionSampleMs()
+  let cursorSampleMs = daemon.nextCursorPositionSampleMs(nowMs)
   if cursorSampleMs > 0:
     result = min(result, max(1, int(cursorSampleMs - nowMs)))
 
@@ -1455,7 +1455,7 @@ proc main*(): int =
       inc daemon.loopCounters.manageFlushChecks
       daemon.flushManageRequest()
     else:
-      daemon.sampleHiddenCursorPosition(nowMs)
+      daemon.sampleCursorPosition(nowMs)
 
     if not prepareWaylandRead(daemon.display):
       exitStatus = 1

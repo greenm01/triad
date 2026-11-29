@@ -1,22 +1,47 @@
 import std/tables
 import chronicles
 import protocols/river/client as river
-import render_invalidation, state
+import cursor_shake, render_invalidation, state
 
 const AnimationManageReason* = "effect:CmdTick"
-const HiddenCursorPositionSampleIntervalMs = 100'i64
+const
+  HiddenCursorPositionSampleIntervalMs = 100'i64
+  ShakeIdlePositionSampleIntervalMs* = 250'i64
+  ShakeActivePositionSampleIntervalMs* = 33'i64
+  ShakeActiveWindowMs = 1000'i64
 
-proc nextCursorPositionSampleMs*(daemon: TriadDaemon): int64 =
+proc cursorShakeMotionRecent(daemon: TriadDaemon, nowMs: int64): bool =
+  for state in daemon.cursorShakeBySeat.values:
+    if state.enlarged or
+        (state.lastMotionMs > 0 and nowMs - state.lastMotionMs < ShakeActiveWindowMs):
+      return true
+
+proc cursorPositionSampleIntervalMs*(daemon: TriadDaemon, nowMs: int64): int64 =
+  ## River reports pointer position only in manage sequences, and motion alone
+  ## does not start one. Triad samples by requesting empty manage sequences:
+  ## slowly while the cursor is hidden or shake-to-find is idle, and fast for a
+  ## moment after the pointer moves so the shake detector sees each reversal.
+  ## The idle shake interval matches the loop's idle wake, so it adds no wakeups.
+  if daemon.runtimeState.model.cursor.cursorShakeEnabled() and
+      daemon.seatPointers.len > 0:
+    if daemon.cursorShakeMotionRecent(nowMs):
+      return ShakeActivePositionSampleIntervalMs
+    result = ShakeIdlePositionSampleIntervalMs
   if daemon.cursorHiddenPointers.len > 0:
-    return daemon.lastCursorPositionSampleMs + HiddenCursorPositionSampleIntervalMs
+    result =
+      if result == 0: HiddenCursorPositionSampleIntervalMs
+      else: min(result, HiddenCursorPositionSampleIntervalMs)
 
-proc sampleHiddenCursorPosition*(daemon: var TriadDaemon, nowMs: int64) =
-  let due = daemon.nextCursorPositionSampleMs()
+proc nextCursorPositionSampleMs*(daemon: TriadDaemon, nowMs: int64): int64 =
+  let interval = daemon.cursorPositionSampleIntervalMs(nowMs)
+  if interval > 0:
+    return daemon.lastCursorPositionSampleMs + interval
+
+proc sampleCursorPosition*(daemon: var TriadDaemon, nowMs: int64) =
+  let due = daemon.nextCursorPositionSampleMs(nowMs)
   if due == 0 or nowMs < due or daemon.riverManager == nil or
       daemon.riverPhase != RiverPhase.RiverIdle:
     return
-  # River reports pointer position in manage sequences, but motion alone
-  # does not start one. Sample only while Triad's cursor is hidden.
   daemon.lastCursorPositionSampleMs = nowMs
   daemon.riverManager.manageDirty()
 

@@ -89,13 +89,13 @@ input {
 
 ## Cursor
 
+The `cursor` block sits at the top level of the config, not inside `input`.
+
 ```kdl
-input {
-  cursor {
-    theme         "Adwaita"
-    size          24
-    shake-to-find #true
-  }
+cursor {
+  theme         "Adwaita"
+  size          24
+  shake-to-find #true
 }
 ```
 
@@ -104,6 +104,12 @@ input {
 | `theme` | String | Cursor theme name. Must be installed on the system. |
 | `size` | Pixels | Base cursor size. |
 | `shake-to-find` | Bool | Temporarily enlarge the cursor when you shake the mouse — useful on high-DPI or multi-monitor setups. |
+
+River reports the pointer position only when Triad asks for it, so
+`shake-to-find` makes Triad sample it several times a second. That adds a small
+idle CPU cost. Windows that draw their own cursor keep its normal size. See
+[River limits](https://github.com/greenm01/triad/blob/master/docs/river-limits.md)
+for details.
 
 ## Targeting a Specific Device
 

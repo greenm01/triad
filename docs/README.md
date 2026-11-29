@@ -16,6 +16,7 @@ Triad is a window manager client for River. This directory contains everything y
 - **[Janet Scripting](janet.md)**: Using the embedded Janet runtime.
 - **[Janet Layouts](janet-layouts.md)**: How to write custom layouts in Janet.
 - **[Style Guide](triad-style-guide.md)**: Coding conventions and pragmatic Nim patterns.
+- **[River Limits](river-limits.md)**: River protocol gaps Triad works around, and what each workaround costs.
 
 ### Quality & Testing
 - **[Implementation TODO](todo.md)**: Roadmap, blocked features, and the watchlist.

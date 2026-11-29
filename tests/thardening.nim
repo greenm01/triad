@@ -1231,12 +1231,36 @@ suite "Crash hardening":
   test "pointer position sampling is scheduled only while a cursor is hidden":
     var daemon = initTriadDaemon()
     daemon.lastCursorPositionSampleMs = 1_000
-    check daemon.nextCursorPositionSampleMs() == 0
+    check daemon.nextCursorPositionSampleMs(1_000) == 0
     daemon.wlPointerRiverSeats[11] = 1
     daemon.cursorHiddenPointers[11] = {CursorHideReason.Typing}
-    check daemon.nextCursorPositionSampleMs() == 1_100
+    check daemon.nextCursorPositionSampleMs(1_000) == 1_100
     daemon.forgetSeatCursor(1)
-    check daemon.nextCursorPositionSampleMs() == 0
+    check daemon.nextCursorPositionSampleMs(1_000) == 0
+
+  test "shake-to-find samples pointer position, faster after recent motion":
+    var daemon = initTriadDaemon()
+    daemon.lastCursorPositionSampleMs = 1_000
+    daemon.runtimeState.model.cursor =
+      CursorConfig(theme: "default", size: 24, shakeToFind: true)
+    check daemon.nextCursorPositionSampleMs(1_000) == 0
+    # The pointer is never dereferenced; sampling only needs a seat to exist.
+    daemon.seatPointers.add(cast[typeof(daemon.seatPointers[0])](1))
+    check daemon.nextCursorPositionSampleMs(1_000) ==
+      1_000 + ShakeIdlePositionSampleIntervalMs
+    daemon.cursorShakeBySeat[7] = CursorShakeState(hasLast: true, lastMotionMs: 900)
+    check daemon.nextCursorPositionSampleMs(1_000) ==
+      1_000 + ShakeActivePositionSampleIntervalMs
+    check daemon.nextCursorPositionSampleMs(2_500) ==
+      1_000 + ShakeIdlePositionSampleIntervalMs
+    # A hidden cursor keeps its faster sampling while shake-to-find is idle.
+    daemon.wlPointerRiverSeats[11] = 1
+    daemon.cursorHiddenPointers[11] = {CursorHideReason.Typing}
+    check daemon.nextCursorPositionSampleMs(2_500) == 1_100
+    daemon.forgetSeatCursor(1)
+    daemon.runtimeState.model.cursor.shakeToFind = false
+    check daemon.nextCursorPositionSampleMs(1_000) == 0
+    daemon.seatPointers.setLen(0)
 
   test "pointer warp waits for a River manage sequence":
     var daemon = initTriadDaemon()

@@ -244,6 +244,17 @@ displays Triad's cursor when no application owns pointer focus. Pointer motion
 restores it. `hide-after-inactive-ms` also hides the cursor after the configured
 period of inactivity.
 
+### Shake to find
+
+Set `cursor { shake-to-find #true }` to enlarge the cursor briefly when you
+shake the mouse back and forth. The cursor doubles in size, with a minimum
+increase of 24 pixels, and shrinks back shortly after the shaking stops.
+
+River reports the pointer position only when Triad asks for it, so Triad samples
+the position while this option is on. This adds a small idle CPU cost, and
+windows that draw their own cursor keep its normal size. See
+[River limits](river-limits.md#pointer-position-arrives-only-in-manage-sequences).
+
 ## Bindings
 Triad supports keyboard, pointer, wheel, and gesture bindings.
 
