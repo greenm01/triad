@@ -272,6 +272,13 @@ The `bind` directive also accepts these XF86 key names, with or without modifier
 `XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`,
 `XF86MonBrightnessUp`, `XF86MonBrightnessDown`, `XF86Display`, and `XF86PowerOff`.
 
+Bindings work under every keyboard layout. If you use `us,ru` and switch to
+Russian, `Super+q` still fires: when the active layout can't type a binding's
+key, Triad falls back to the first layout that can. A binding on a key the
+active layout does type, such as `Super+й`, takes precedence. To tie a binding
+to one layout, give it that layout's index: `bind "Super+q" "close-window"
+layout=0`.
+
 Pointer move/resize works for floating windows and for tiled windows in Triad's
 built-in/native layouts. Tiled scroller windows can be dragged between columns
 or into another column stack using the nearest insertion gap, including visible

@@ -38,6 +38,21 @@ Key names follow XKB conventions. Use `xkbcli interactive-wayland` or
 The default config binds `Super+Shift+b` to minimize the focused window and
 `Super+Alt+b` to restore the most recently minimized window.
 
+### Keyboard Layouts
+
+Bindings work under every keyboard layout. If you use `us,ru` and switch to
+Russian, `Super+q` still fires: when the active layout can't type a binding's
+key, Triad falls back to the first layout that can. A binding on a key the
+active layout does type, such as `Super+й`, takes precedence.
+
+To tie a binding to one layout, give it that layout's index:
+
+```kdl
+bindings {
+  bind "Super+q" "close-window" layout=0
+}
+```
+
 ## Pointer Bindings
 
 Bind mouse buttons with `pointer-bind`:

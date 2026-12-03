@@ -8,7 +8,7 @@ import protocols/river_xkb_config/client as riverXkbConfig
 import ../types/runtime_values
 import ../types/runtime_messages
 import message_queue
-import input_device_classification, state, wayland_helpers
+import input_device_classification, state, wayland_helpers, xkb_keymap
 
 const
   RiverInputTypeKeyboard = 0'u32
@@ -31,42 +31,6 @@ const
   LibinputClickFinger = 2'u32
   LibinputButtonMapLrm = 0'u32
   LibinputButtonMapLmr = 1'u32
-  XkbKeymapFormatTextV1 = 1'u32
-
-type
-  XkbContext {.importc: "struct xkb_context", header: "<xkbcommon/xkbcommon.h>".} = object
-  XkbKeymap {.importc: "struct xkb_keymap", header: "<xkbcommon/xkbcommon.h>".} = object
-
-  XkbRuleNames {.
-    bycopy, importc: "struct xkb_rule_names", header: "<xkbcommon/xkbcommon.h>"
-  .} = object
-    rules: cstring
-    model: cstring
-    layout: cstring
-    variant: cstring
-    options: cstring
-
-proc xkbContextNew(
-  flags: cint
-): ptr XkbContext {.importc: "xkb_context_new", dynlib: "libxkbcommon.so.0".}
-
-proc xkbContextUnref(
-  context: ptr XkbContext
-) {.importc: "xkb_context_unref", dynlib: "libxkbcommon.so.0".}
-
-proc xkbKeymapNewFromNames(
-  context: ptr XkbContext, names: ptr XkbRuleNames, flags: cint
-): ptr XkbKeymap {.importc: "xkb_keymap_new_from_names", dynlib: "libxkbcommon.so.0".}
-
-proc xkbKeymapGetAsString(
-  keymap: ptr XkbKeymap, format: cint
-): cstring {.importc: "xkb_keymap_get_as_string", dynlib: "libxkbcommon.so.0".}
-
-proc xkbKeymapUnref(
-  keymap: ptr XkbKeymap
-) {.importc: "xkb_keymap_unref", dynlib: "libxkbcommon.so.0".}
-
-proc cFree(data: pointer) {.importc: "free", header: "<stdlib.h>".}
 
 template currentModel(daemon: TriadDaemon): untyped =
   daemon.runtimeState.model
@@ -114,40 +78,6 @@ template riverXkbConfigPtr(daemon: TriadDaemon): ptr riverXkbConfig.RiverXkbConf
 proc xkbConfigured(config: InputXkbConfig): bool =
   config.rulesSet or config.modelSet or config.layoutSet or config.variantSet or
     config.optionsSet
-
-proc cstringOrNil(value: string, set: bool): cstring =
-  if set:
-    cstring(value)
-  else:
-    nil
-
-proc buildXkbKeymapText(config: InputXkbConfig): string =
-  let context = xkbContextNew(0)
-  if context == nil:
-    return ""
-  try:
-    var names = XkbRuleNames(
-      rules: config.rules.cstringOrNil(config.rulesSet),
-      model: config.model.cstringOrNil(config.modelSet),
-      layout: config.layout.cstringOrNil(config.layoutSet),
-      variant: config.variant.cstringOrNil(config.variantSet),
-      options: config.options.cstringOrNil(config.optionsSet),
-    )
-    let keymap = xkbKeymapNewFromNames(context, addr names, 0)
-    if keymap == nil:
-      return ""
-    try:
-      let raw = xkbKeymapGetAsString(keymap, cint(XkbKeymapFormatTextV1))
-      if raw == nil:
-        return ""
-      try:
-        result = $raw
-      finally:
-        cFree(raw)
-    finally:
-      xkbKeymapUnref(keymap)
-  finally:
-    xkbContextUnref(context)
 
 proc writeKeymapFd(text: string): int32 =
   let path = getTempDir() / ("triad-xkb-keymap-" & $getCurrentProcessId())
@@ -485,7 +415,7 @@ proc configureXkbKeymap*(daemon: var TriadDaemon, reason: string) =
   let config = daemon.currentModel.input.keyboard.xkb
   if not config.xkbConfigured():
     return
-  let text = config.buildXkbKeymapText()
+  let text = config.xkbKeymapText()
   if text.len == 0:
     warn "Unable to build XKB keymap from input config", reason = reason
     return

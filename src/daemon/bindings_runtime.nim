@@ -21,7 +21,7 @@ import ../types/[model, runtime_values]
 import
   cursor_shake, frame_tab_bar_render, manage_requests, message_queue,
   protocol_diagnostics, protocol_surface_runtime, protocol_surfaces, render_runtime,
-  state, wayland_helpers
+  state, wayland_helpers, xkb_keymap
 import ../utils/behavior_log
 
 const
@@ -2102,14 +2102,31 @@ proc exitSessionConfirmKeyBinding(): KeyBindingConfig =
     mode: BindingMode.BindAlways,
   )
 
+proc refreshXkbLayoutKeysyms(daemon: var TriadDaemon) =
+  let config = daemon.currentModel.input.keyboard.xkb
+  if daemon.xkbLayoutKeysymsLoaded and daemon.xkbLayoutKeysymsConfig == config:
+    return
+  daemon.xkbLayoutKeysyms = config.xkbLayoutKeysyms()
+  daemon.xkbLayoutKeysymsConfig = config
+  daemon.xkbLayoutKeysymsLoaded = true
+
 proc setupDefaultBindings*(daemon: var TriadDaemon) =
   if daemon.bindingsConfigured:
     return
   if daemon.seatPointers.len == 0:
     return
 
+  daemon.refreshXkbLayoutKeysyms()
   for seat in daemon.seatPointers:
     daemon.attachXkbSeat(seat)
+    # River fires the first matching binding, so the layout-pinned fallbacks
+    # go in after every binding that follows the active layout.
+    var pinned: seq[tuple[binding: KeyBindingConfig, sym: uint32, msg: Msg]]
+    template addKeyBinding(binding: KeyBindingConfig, sym: uint32, msg: Msg) =
+      daemon.addXkbBinding(seat, binding, sym, binding.modifiers, msg)
+      let fallback = binding.layoutFallbackBinding(daemon.xkbLayoutKeysyms)
+      if fallback.isSome:
+        pinned.add((fallback.get(), sym, msg))
 
     if daemon.currentModel.exitSessionConfirmOpen:
       let binding = exitSessionConfirmKeyBinding()
@@ -2128,20 +2145,25 @@ proc setupDefaultBindings*(daemon: var TriadDaemon) =
       let parsed = parseTextCommand(binding.command)
       let sym = binding.keySym
       if parsed.isSome and sym != 0:
-        daemon.addXkbBinding(seat, binding, sym, binding.modifiers, parsed.get())
+        addKeyBinding(binding, sym, parsed.get())
     if not daemon.currentModel.sessionLocked and
         daemon.currentModel.overviewUsesWorkspacePreviews():
       for binding in daemon.currentModel.overviewFallbackKeyBindings():
         let parsed = parseTextCommand(binding.command)
         let sym = binding.keySym
         if parsed.isSome and sym != 0:
-          daemon.addXkbBinding(seat, binding, sym, binding.modifiers, parsed.get())
+          addKeyBinding(binding, sym, parsed.get())
     if not daemon.currentModel.sessionLocked and daemon.currentModel.recentWindowsActive:
       for binding in daemon.currentModel.recentOpenFallbackKeyBindings():
         let parsed = parseTextCommand(binding.command)
         let sym = binding.keySym
         if parsed.isSome and sym != 0:
-          daemon.addXkbBinding(seat, binding, sym, binding.modifiers, parsed.get())
+          addKeyBinding(binding, sym, parsed.get())
+
+    for entry in pinned:
+      daemon.addXkbBinding(
+        seat, entry.binding, entry.sym, entry.binding.modifiers, entry.msg
+      )
 
     for binding in daemon.currentModel.pointerBindings:
       if daemon.pointerBindingActive(binding):

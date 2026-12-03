@@ -396,6 +396,9 @@ type
     xkbBindingWhileLocked*: Table[uint32, bool]
     xkbBindingModes*: Table[uint32, BindingMode]
     xkbBindingModifiers*: Table[uint32, uint32]
+    xkbLayoutKeysyms*: seq[HashSet[uint32]]
+    xkbLayoutKeysymsConfig*: InputXkbConfig
+    xkbLayoutKeysymsLoaded*: bool
     xkbStopRepeatCount*: Table[uint32, uint32]
     pointerBindings*: Table[uint32, Msg]
     pointerBindingKinds*: Table[uint32, PointerOpKind]

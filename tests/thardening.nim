@@ -15,7 +15,7 @@ import
     manage_requests, memory_status, message_queue, output_management_runtime,
     process_runner, protocol_diagnostics, reload_runtime, render_invalidation,
     river_manager_runtime, river_outputs_runtime, river_windows, screen_mirror_runtime,
-    spawn_context, switch_event_runtime,
+    spawn_context, switch_event_runtime, xkb_keymap,
   ]
 import ../src/daemon/runtime_events
 import ../src/daemon/ipc_startup_runtime
@@ -2389,6 +2389,18 @@ VmSwap:        0 kB
     for instruction in scroller:
       check instruction.geom.w >= 0
       check instruction.geom.h >= 0
+
+suite "xkb layout keysyms":
+  test "a us,ru keymap types q only in the us layout":
+    let layouts = InputXkbConfig(layoutSet: true, layout: "us,ru").xkbLayoutKeysyms()
+    if layouts.len == 0:
+      skip() # needs xkeyboard-config
+    else:
+      check layouts.len == 2
+      check 0x71'u32 in layouts[0] # q
+      check 0x71'u32 notin layouts[1]
+      check 0x6ca'u32 in layouts[1] # Cyrillic_shorti
+      check 0xff0d'u32 in layouts[0] and 0xff0d'u32 in layouts[1] # Return
 
 suite "libinput request tracking":
   test "rejection clears only the originating device's pending setting":

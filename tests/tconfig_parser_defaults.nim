@@ -1,3 +1,4 @@
+import std/sets
 import tconfig_support
 import kdl
 import ../src/config/keysyms
@@ -1092,6 +1093,25 @@ bindings {
     )
     check matches.len == 1
     check matches[0].command == "move-column-left"
+
+  test "bindings fall back to a layout that can type their key":
+    let ru = toHashSet([0x6ca'u32, 0xff0d'u32]) # Cyrillic_shorti, Return
+    let us = toHashSet([0x71'u32, 0xff0d'u32]) # q, Return
+    let close = KeyBindingConfig(key: "q", keySym: 0x71'u32, command: "close-window")
+    let pinned = close.layoutFallbackBinding([ru, us])
+    check pinned.isSome
+    check pinned.get().hasLayoutOverride
+    check pinned.get().layoutOverride == 1'u32
+    check pinned.get().command == "close-window"
+    # Every layout types Return, so it needs no fallback.
+    check KeyBindingConfig(key: "Return", keySym: 0xff0d'u32).layoutFallbackBinding(
+      [ru, us]
+    ).isNone
+    # An explicit layout= wins, and one layout has nothing to fall back to.
+    check KeyBindingConfig(key: "q", keySym: 0x71'u32, hasLayoutOverride: true).layoutFallbackBinding(
+      [ru, us]
+    ).isNone
+    check close.layoutFallbackBinding([us]).isNone
 
   test "config defaults clamp invalid runtime values":
     var model = Model()

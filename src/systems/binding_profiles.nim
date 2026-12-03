@@ -1,4 +1,4 @@
-import std/[options, strutils]
+import std/[options, sets, strutils]
 import ../config/keysyms
 import ../core/layout_mode_codec
 import ../core/layout_selection_codec
@@ -29,6 +29,33 @@ proc resolvedKeySym*(binding: KeyBindingConfig): uint32 =
     binding.keySym
   else:
     keySymForBinding(binding.key, binding.modifiers)
+
+proc layoutFallbackBinding*(
+    binding: KeyBindingConfig, layoutKeysyms: openArray[HashSet[uint32]]
+): Option[KeyBindingConfig] =
+  ## River matches a binding against the active keyboard layout, so Super+q
+  ## never fires while a Russian layout is active. When some layout can't type
+  ## the binding's key, this is a copy pinned to the first layout that can.
+  ## Registered after every unpinned binding, it fires only when they miss.
+  if binding.hasLayoutOverride:
+    return none(KeyBindingConfig)
+  let sym = binding.resolvedKeySym()
+  if sym == 0'u32:
+    return none(KeyBindingConfig)
+  var first = -1
+  var missing = false
+  for i, syms in layoutKeysyms:
+    if sym in syms:
+      if first < 0:
+        first = i
+    else:
+      missing = true
+  if first < 0 or not missing:
+    return none(KeyBindingConfig)
+  var pinned = binding
+  pinned.hasLayoutOverride = true
+  pinned.layoutOverride = uint32(first)
+  some(pinned)
 
 proc samePhysicalKeySlot*(a, b: KeyBindingConfig): bool =
   if a.modifiers != b.modifiers:
