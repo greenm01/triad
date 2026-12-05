@@ -38,13 +38,17 @@ shapes that clients request through `wp_cursor_shape_v1`. Clients that attach
 their own cursor surface keep their cursor size, so shaking over those windows
 does not enlarge the cursor.
 
-## No ext-workspace-v1 in some River builds
+## No workspace protocol before River `dc654a4`
 
-Shells and bars use `ext-workspace-v1` for workspace buttons. River builds that
-lack it get the protocol from Triad's optional
-[`triad-wayland-proxy`](ext-workspace-v1.md), which forwards other traffic to
-River. The proxy's peer credentials identify the proxy rather than the shell,
-which can affect PID-based window rules.
+Shells and bars get Triad's workspaces through River's `ext-workspace-v1`, which
+Triad feeds through `river-workspace-v1`. River builds before `dc654a4` lack
+both, so shells there show no workspace buttons. Shells with Niri IPC support
+can still use Triad's Niri-compatible socket.
+
+As of `f2be3c4`, River sends a new `ext-workspace-v1` client its initial
+workspace list at bind but no `done` event until its next manage sequence or
+until the client binds a `wl_output`. Clients that wait for `done` before drawing can show their
+workspace list late.
 
 ## No native output mirroring
 

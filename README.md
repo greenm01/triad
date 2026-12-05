@@ -21,7 +21,7 @@ The layout model supports algorithmic tiling, scrollable strips, BSP trees, and 
 ### Features
 
 * **Crash-resilient:** Layout errors never reach the compositor.
-* **Shell-ready:** Standard `ext-workspace-v1` workspace buttons, with a [bridge](docs/ext-workspace-v1.md) for River builds that lack the protocol, plus Niri-compatible IPC.
+* **Shell-ready:** Standard `ext-workspace-v1` workspace buttons through River's [workspace protocol](docs/ext-workspace-v1.md), plus Niri-compatible IPC.
 * **Dynamic Workspaces:** Triad spawns workspaces when you need them and prunes them when you don't.
 * **Smooth Motion:** Configurable frame pacing and exponential easing for window movement.
 * **Scratchpads:** Utility windows manage as centered overlays.
@@ -43,7 +43,7 @@ You can also use Janet to write custom layouts. See [docs/tiling_wm_categories.m
 
 ### Shell Support
 
-Shells and bars show Triad workspaces through the standard `ext-workspace-v1` protocol. Clients can list, create, activate, deactivate, move, and remove workspaces according to the advertised capabilities. Triad supplies the protocol on River builds that lack it: when the [proxy helper](docs/ext-workspace-v1.md) is installed, Triad starts it automatically for managed shells as needed and uses River's implementation when available.
+Shells and bars show Triad workspaces through the standard `ext-workspace-v1` protocol. Clients can list, create, activate, deactivate, move, and remove workspaces according to the advertised capabilities. River serves the protocol, and Triad supplies the workspaces through River's [`river-workspace-v1`](docs/ext-workspace-v1.md). This needs a River 0.6 development build from `dc654a4` or later; older builds show no workspace buttons, though the Niri IPC path still works.
 
 For shells that read Niri's IPC, Triad can also give a shell profile a Niri-compatible socket. Triad's own state socket remains available for scripts and other tools.
 

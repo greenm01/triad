@@ -4,6 +4,7 @@ from posix import TPollfd
 import wayland/native/client
 import protocols/river/client as river
 import protocols/river_layer_shell/client as riverLayer
+import protocols/river_workspace/client as riverWorkspace
 import protocols/river_xkb_bindings/client as riverXkb
 import protocols/wlr_output_management/client as wlrOutput
 import wayland/protocols/staging/cursorshape/v1/client as cursorShape
@@ -14,7 +15,7 @@ import ../core/[effects, msg, restore_state]
 import ../config/reload_policy
 import ../janet/runtime
 import ../types/core
-import ../types/[projection_values, runtime_state, runtime_values]
+import ../types/[projection_values, runtime_state, runtime_values, workspace_protocol]
 import cursor_shake, protocol_surfaces, shell_runner
 import tracked_child
 
@@ -290,6 +291,16 @@ type
     riverXkbConfig*: pointer
     riverLayerShell*: ptr riverLayer.RiverLayerShellV1
     riverXkbBindings*: ptr riverXkb.RiverXkbBindingsV1
+    riverWorkspaceManager*: ptr riverWorkspace.RiverWorkspaceManagerV1
+    workspaceGroupPointers*: Table[uint32, ptr riverWorkspace.RiverWorkspaceGroupV1]
+      ## river_output_v1 id -> group
+    workspaceGroupOwners*: Table[uint32, uint32] ## group object id -> river output id
+    workspacePointers*: Table[uint32, ptr riverWorkspace.RiverWorkspaceV1]
+      ## slot -> workspace
+    workspaceOwners*: Table[uint32, uint32] ## workspace object id -> slot
+    workspaceProtocolSent*: WorkspaceProtocolProjection
+    workspaceProtocolDirty*: bool
+    pendingWorkspaceActions*: seq[WorkspaceAction]
     wlrOutputManager*: ptr wlrOutput.ZwlrOutputManagerV1
     wlrOutputManagerGlobalName*: uint32
     wlrOutputSerial*: uint32

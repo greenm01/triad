@@ -85,9 +85,8 @@ cd triad
 nimble installSession
 ```
 
-Install Rust 1.89 or later with Cargo before running `nimble installSession`
-to include the optional workspace bridge. The helper provides
-`ext-workspace-v1` for managed shells on River builds that lack it. The
+Workspace buttons in shells and bars need a River build with
+`river-workspace-v1`. The
 [Shell Setup guide](@/configuration/shell-setup.md#standard-wayland-workspaces)
 covers Noctalia and Waybar configuration.
 

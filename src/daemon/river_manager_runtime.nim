@@ -10,8 +10,9 @@ import ../types/projection_values as projection_values
 import ../utils/[behavior_log, process_tree]
 import
   bindings_runtime, input_runtime, live_restore_runtime, manage_requests, message_queue,
-  protocol_surface_runtime, render_invalidation, render_runtime, river_outputs_runtime, river_windows,
-  screen_mirror_runtime, spawn_context, state, wayland_helpers
+  protocol_surface_runtime, render_invalidation, render_runtime, river_outputs_runtime,
+  river_windows, screen_mirror_runtime, spawn_context, state, wayland_helpers,
+  workspace_protocol_runtime
 
 proc callbackDaemon(data: pointer, context: string): ptr TriadDaemon =
   result = daemonFromData(data)
@@ -74,6 +75,7 @@ proc cleanupRiverObjects*(daemon: var TriadDaemon) =
   if daemon.riverLayerShell != nil:
     daemon.riverLayerShell.destroy()
     daemon.riverLayerShell = nil
+  daemon.destroyWorkspaceProtocol()
 
 proc pendingWindowPid(daemon: TriadDaemon, id: uint32): int32 =
   result = daemon.windowUnreliablePids.getOrDefault(id, 0'i32)
@@ -246,6 +248,7 @@ proc onManageStart(data: pointer, mgr: ptr RiverWindowManagerV1) =
       )
   daemon.pendingWindows.clear()
   daemon[].ageSpawnPlacementContexts()
+  daemon[].flushWorkspaceActions()
   daemon.enqueue(Msg(kind: MsgKind.WlManageStart))
 
 proc onRenderStart(data: pointer, mgr: ptr RiverWindowManagerV1) =
@@ -282,6 +285,7 @@ proc onOutput(data: pointer, mgr: ptr RiverWindowManagerV1, output: ptr RiverOut
   daemon.outputPointers[id] = output
   discard output.addListener(riverOutputListener.addr, daemonData(daemon[]))
   daemon[].attachLayerOutput(id)
+  daemon[].markWorkspaceProtocolDirty("output added")
 
 proc onSeat(data: pointer, mgr: ptr RiverWindowManagerV1, seat: ptr RiverSeatV1) =
   let daemon = callbackDaemon(data, "seat")

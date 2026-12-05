@@ -5,7 +5,9 @@ import protocols/river/client as river
 import protocols/river_layer_shell/client as riverLayer
 import wayland/protocols/wayland/client as wlCore
 import ../core/msg
-import capture_sessions_runtime, message_queue, state, wayland_helpers
+import
+  capture_sessions_runtime, message_queue, state, wayland_helpers,
+  workspace_protocol_runtime
 
 proc callbackDaemon(data: pointer, context: string): ptr TriadDaemon =
   result = daemonFromData(data)
@@ -75,6 +77,7 @@ proc onOutputRemoved(data: pointer, output: ptr RiverOutputV1) =
     daemon.outputGlobalScales.del(globalName)
     daemon.outputWlNames.del(id)
   daemon[].queueOutputRemoval(id)
+  daemon[].markWorkspaceProtocolDirty("output removed")
   output.destroy()
 
 proc onOutputWlOutput(data: pointer, output: ptr RiverOutputV1, name: uint32) =

@@ -1,4 +1,4 @@
-import std/[json, os, osproc, strtabs, strutils, times]
+import std/[json, os, osproc, strtabs, strutils]
 import chronicles
 import ../types/model
 from ../types/runtime_values import CaptureSessionEvent, ConfigNotificationEvent
@@ -10,14 +10,6 @@ proc commandArgs(command: seq[string]): seq[string] =
     command[1 ..^ 1]
   else:
     @[]
-
-proc pollProcessExitCode*(p: Process, timeoutMs: int, pollMs = 25): int =
-  let deadline = epochTime() + float(timeoutMs) / 1000.0
-  result = p.peekExitCode()
-  while result == -1 and epochTime() < deadline:
-    let remainingMs = int(max(1.0, (deadline - epochTime()) * 1000.0))
-    sleep(min(pollMs, remainingMs))
-    result = p.peekExitCode()
 
 proc configuredProcessEnv*(
     model: Model, baseEnv: StringTableRef = nil

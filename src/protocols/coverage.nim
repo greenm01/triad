@@ -71,6 +71,9 @@ const ActiveRiverListenerEvents* = [
   "river_libinput_device_v1.dwt_support", "river_libinput_device_v1.dwtp_support",
   "river_libinput_device_v1.done", "river_libinput_result_v1.success",
   "river_libinput_result_v1.unsupported", "river_libinput_result_v1.invalid",
+  "river_workspace_group_v1.create_workspace_requested",
+  "river_workspace_v1.activate_requested", "river_workspace_v1.deactivate_requested",
+  "river_workspace_v1.assign_requested", "river_workspace_v1.remove_requested",
 ]
 
 const KnownRiverClientRequests* = [
@@ -128,7 +131,13 @@ const KnownRiverClientRequests* = [
   "river_libinput_device_v1.set_scroll_method",
   "river_libinput_device_v1.set_scroll_button",
   "river_libinput_device_v1.set_scroll_button_lock", "river_libinput_device_v1.set_dwt",
-  "river_libinput_device_v1.set_dwtp",
+  "river_libinput_device_v1.set_dwtp", "river_workspace_manager_v1.destroy",
+  "river_workspace_manager_v1.create_workspace_group",
+  "river_workspace_group_v1.destroy", "river_workspace_group_v1.output_add",
+  "river_workspace_group_v1.create_workspace", "river_workspace_v1.destroy",
+  "river_workspace_v1.assign", "river_workspace_v1.set_name",
+  "river_workspace_v1.set_coordinates", "river_workspace_v1.set_state",
+  "river_workspace_v1.set_capabilities",
 ]
 
 const RiverProtocolCoverage* = [
@@ -1124,6 +1133,91 @@ const RiverProtocolCoverage* = [
     event: "river_seat_v1.op_cancel_touch",
     state: ProtocolCoverageState.pcsUnsupported,
     note: "Ignored until touchscreen move and resize are implemented.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_group_v1.create_workspace_requested",
+    state: ProtocolCoverageState.pcsImplemented,
+    note:
+      "Queued as a workspace Create action for the group's output and applied in the next manage sequence.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.activate_requested",
+    state: ProtocolCoverageState.pcsImplemented,
+    note:
+      "Queued as a workspace Activate action when the workspace advertises activate.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.deactivate_requested",
+    state: ProtocolCoverageState.pcsImplemented,
+    note:
+      "Queued as a workspace Deactivate action when the workspace advertises deactivate.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.assign_requested",
+    state: ProtocolCoverageState.pcsImplemented,
+    note:
+      "Queued as a workspace Assign action to the target group's output when the workspace advertises assign.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.remove_requested",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Queued as a workspace Remove action when the workspace advertises remove.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_manager_v1.destroy",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Destroyed during cleanup after finish.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_manager_v1.create_workspace_group",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Creates one workspace group per River output during manage.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_group_v1.destroy",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Destroys a group after its output is gone and its workspaces moved.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_group_v1.output_add",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Associates each group with its River output.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_group_v1.create_workspace",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Creates a workspace for each shown Triad workspace slot.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.destroy",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Destroys workspaces that are no longer shown.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.assign",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Moves a workspace to the group of its new output.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.set_name",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Sends the workspace name, falling back to its index.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.set_coordinates",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Sends the workspace index as a 1D coordinate.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.set_state",
+    state: ProtocolCoverageState.pcsImplemented,
+    note: "Marks workspaces shown on an output as active.",
+  ),
+  ProtocolCoverageEntry(
+    event: "river_workspace_v1.set_capabilities",
+    state: ProtocolCoverageState.pcsImplemented,
+    note:
+      "Advertises activate, plus assign, deactivate, and remove where Triad allows them.",
   ),
 ]
 

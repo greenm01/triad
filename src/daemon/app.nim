@@ -33,7 +33,8 @@ import
   input_runtime, ipc_broadcast_runtime, janet_script_runtime, live_restore_runtime,
   manage_requests, message_queue, memory_status, output_management_runtime,
   protocol_diagnostics, registry_runtime, reload_runtime, render_runtime,
-  render_invalidation, screen_mirror_runtime, spawn_context, state, switch_event_runtime
+  render_invalidation, screen_mirror_runtime, spawn_context, state,
+  switch_event_runtime, workspace_protocol_runtime
 import runtime_events
 import ipc_startup_runtime
 import pointer_op_log
@@ -873,6 +874,7 @@ proc processQueuedMessages(configPath, niriSocketPath: string): bool =
       for eff in effects:
         if eff.kind != EffectKind.EffManageDirty:
           daemon.executeEffect(eff)
+      daemon.syncWorkspaceProtocol()
       daemon.armKeyboardInput()
       daemon.executeEffect(Effect(kind: EffectKind.EffManageFinish))
       daemon.riverPhase = RiverPhase.RiverIdle

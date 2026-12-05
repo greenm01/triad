@@ -1,18 +1,16 @@
-"""Run the bridge against an isolated two-output River session."""
+"""Drive Triad's river-workspace-v1 support through River's ext-workspace-v1
+in an isolated two-output headless River session."""
 import argparse
 from contextlib import ExitStack, closing, suppress
 import json
 import os
 from pathlib import Path
-from socketserver import StreamRequestHandler, ThreadingUnixStreamServer
-import struct
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 
-from wire import MANAGER, WorkspaceClient, read_string, string, words
+from wire import WorkspaceClient, string, words
 
 
 def wait_for(description, predicate):
@@ -67,13 +65,11 @@ def workspace_actions(first, second, match, workspaces):
     assert not first.workspaces[sandbox]["active"]
     assert first.workspaces[first.workspace_id("Web")]["active"]
 
-    before = len(first.events)
     first.send(sandbox, 3, words(source))
     first.send(sandbox, 1)
     first.send(first.manager, 0)
     match(first, "assign and activate did not apply together", lambda:
           group_for(first, "Sandbox") == source and first.workspaces[sandbox]["active"])
-    assert first.events[before:].count((first.manager, 2)) == 1
     assert first.workspace_id("Sandbox") == sandbox
     assert first.workspaces[sandbox]["capabilities"] & 4 == 0
 
@@ -124,50 +120,18 @@ def workspace_actions(first, second, match, workspaces):
     match(first, "remove did not clean up both workspaces", lambda: len(first.workspaces) == 3)
 
 
-class NativeWorkspaceServer(StreamRequestHandler):
-    def handle(self):
-        with suppress(ConnectionResetError, BrokenPipeError):
-            while header := self.rfile.read(8):
-                target, header = struct.unpack("=2I", header)
-                opcode = header & 0xffff
-                payload = self.rfile.read((header >> 16) - 8)
-                if target == 1 and opcode == 1:
-                    registry, = struct.unpack("=I", payload)
-                    self.send(registry, 0, words(71) + string(MANAGER) + words(1))
-                elif target == 1 and opcode == 0:
-                    callback, = struct.unpack("=I", payload)
-                    self.send(callback, 0, words(0))
-                    self.send(1, 1, words(callback))
-                elif target == registry and opcode == 0:
-                    name, = struct.unpack_from("=I", payload)
-                    interface, end = read_string(payload[4:])
-                    version, manager = struct.unpack_from("=2I", payload, 4 + end)
-                    assert (name, interface, version) == (71, MANAGER, 1)
-                    workspace = 0xff000000
-                    self.send(manager, 1, words(workspace))
-                    self.send(workspace, 1, string("Native workspace"))
-                    self.send(manager, 2)
-
-    def send(self, target, opcode, payload=b""):
-        self.wfile.write(words(target, ((8 + len(payload)) << 16) | opcode) + payload)
-
-
 def smoke(args):
     with ExitStack() as cleanup:
         # Stick to short paths for Wayland and Unix socket limits.
-        runtime = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="twp.", dir="/tmp")))
+        runtime = Path(cleanup.enter_context(tempfile.TemporaryDirectory(prefix="tws.", dir="/tmp")))
         env = os.environ.copy()
-        for key in ("WAYLAND_SOCKET", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "NIRI_SOCKET", "TRIAD_NIRI_SOCKET"):
+        for key in ("WAYLAND_SOCKET", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "NIRI_SOCKET"):
             env.pop(key, None)
         for key in ("CONFIG", "STATE", "CACHE"):
             path = runtime / key.lower()
             path.mkdir()
             env[f"XDG_{key}_HOME"] = str(path)
         env.update(XDG_RUNTIME_DIR=str(runtime), TRIAD_SOCKET=str(runtime / "triad.sock"))
-        bin_dir = runtime / "bin"
-        bin_dir.mkdir()
-        (bin_dir / "triad-wayland-proxy").symlink_to(Path(args.proxy).resolve())
-        env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
         launched = runtime / "shell-display"
         probe = runtime / "shell.py"
         probe.write_text("""import os, sys, time
@@ -223,23 +187,6 @@ shells {{
             wait_for(description, check)
 
         try:
-            with ThreadingUnixStreamServer(str(runtime / "native-wayland"), NativeWorkspaceServer) as native:
-                threading.Thread(target=native.serve_forever, daemon=True).start()
-                try:
-                    fixture = runtime / "native-proxy"
-                    probe_run = subprocess.run([args.proxy, "prepare", "--socket", fixture],
-                                               env=env | {"WAYLAND_DISPLAY": "native-wayland"}, timeout=5)
-                    assert probe_run.returncode == 2 and not fixture.exists()
-                    forwarding = start("native-proxy", [args.proxy, "serve", "--socket", fixture],
-                                       WAYLAND_DISPLAY="native-wayland")
-                    wait_for("native proxy socket is not ready", fixture.is_socket)
-                    with closing(WorkspaceClient(fixture)) as client:
-                        client.bind_manager()
-                        assert client.workspace_id("Native workspace")
-                finally:
-                    terminate(forwarding)
-                    native.shutdown()
-
             river = start(
                 "river", [args.river, "-no-xwayland", "-c", "true"],
                 WLR_BACKENDS="headless", WLR_HEADLESS_OUTPUTS="2", WLR_RENDERER="pixman",
@@ -251,14 +198,12 @@ shells {{
 
             daemon = start("triad", [args.triad, "supervise"])
             wait_for("Triad socket is not ready", (runtime / "triad.sock").is_socket)
-            address = runtime / f"triad-workspaces-{display_lock.stem}"
+            address = runtime / display_lock.stem
             wait_for("managed shell did not launch", launched.exists)
-            assert launched.read_text() == address.name and address.is_socket()
-            original_socket = address.stat().st_ino
+            assert launched.read_text() == display_lock.stem
             run(args.triad, "msg", "switch-shell", "replacement")
             wait_for("replacement shell did not launch", replacement.exists)
-            assert replacement.read_text() == stopped.read_text() == address.name
-            assert address.stat().st_ino == original_socket, "shell switch replaced the proxy"
+            assert replacement.read_text() == stopped.read_text() == display_lock.stem
 
             first = cleanup.enter_context(closing(WorkspaceClient(address)))
             first.bind_manager()
@@ -301,29 +246,23 @@ shells {{
                   any(key != old_group and original in group["workspaces"]
                       for key, group in first.groups.items()))
             assert first.workspace_id("Web") == original
-            if args.legacy:
-                assert all(group["capabilities"] == 0 for group in first.groups.values())
-                assert all(row["capabilities"] == 1 for row in first.workspaces.values())
-            else:
-                workspace_actions(first, second, match, workspaces)
+            workspace_actions(first, second, match, workspaces)
             if args.wlr_randr:
-                if not args.legacy:
-                    current_group = next(key for key, group in first.groups.items()
-                                         if original in group["workspaces"])
-                    first.send(current_group, 0, string("Disconnected"))
-                    first.sync()
+                current_group = next(key for key, group in first.groups.items()
+                                     if original in group["workspaces"])
+                first.send(current_group, 0, string("Disconnected"))
+                first.sync()
                 run(args.wlr_randr, "--output", target, "--off")
                 match(first, "removed display still has a workspace group", lambda: len(first.groups) == 1)
-                if not args.legacy:
-                    remaining_group = next(iter(first.groups))
-                    first.send(remaining_group, 0, string("Still connected"))
-                    first.send(first.manager, 0)
-                    match(first, "hotplug batch did not finish", lambda:
-                          any(row.get("name") == "Still connected" for row in first.workspaces.values()))
-                    assert all(row["name"] != "Disconnected" for row in workspaces())
-                    first.send(first.workspace_id("Still connected"), 4)
-                    first.send(first.manager, 0)
-                    match(first, "hotplug marker was not removed", lambda: len(first.workspaces) == 3)
+                remaining_group = next(iter(first.groups))
+                first.send(remaining_group, 0, string("Still connected"))
+                first.send(first.manager, 0)
+                match(first, "hotplug batch did not finish", lambda:
+                      any(row.get("name") == "Still connected" for row in first.workspaces.values()))
+                assert all(row["name"] != "Disconnected" for row in workspaces())
+                first.send(first.workspace_id("Still connected"), 4)
+                first.send(first.manager, 0)
+                match(first, "hotplug marker was not removed", lambda: len(first.workspaces) == 3)
 
             first.send(first.manager, 1)
             first.sync()
@@ -334,29 +273,27 @@ shells {{
             third.bind_manager()
             match(third, "reconnected client missed workspace state",
                   lambda: any(row.get("name") == "Web" for row in third.workspaces.values()))
-            if not args.legacy:
-                third.send(next(iter(third.groups)), 0, string("Previous session"))
-                third.sync()
+            third.send(next(iter(third.groups)), 0, string("Previous session"))
+            third.sync()
 
             daemon.terminate()
             daemon.wait(timeout=4)
-            match(third, "stale workspaces survived IPC disconnect", lambda: not third.workspaces and not third.groups)
+            match(third, "stale workspaces survived the window manager exit",
+                  lambda: not third.workspaces and not third.groups)
             launched.unlink()
-            start("triad-restarted", [args.triad, "supervise"], TRIAD_WORKSPACE_PROXY="0")
+            start("triad-restarted", [args.triad, "supervise"])
             match(third, "workspaces did not recover after Triad restart",
                   lambda: len(third.workspaces) == 3 and len(third.groups) == (1 if args.wlr_randr else 2))
-            if not args.legacy:
-                third.send(next(iter(third.groups)), 0, string("Current session"))
-                third.send(third.manager, 0)
-                match(third, "reconnected client could not create a workspace", lambda:
-                      any(row.get("name") == "Current session" for row in third.workspaces.values()))
-                assert all(row.get("name") != "Previous session" for row in third.workspaces.values())
-            wait_for("opted-out shell did not launch", launched.exists)
+            third.send(next(iter(third.groups)), 0, string("Current session"))
+            third.send(third.manager, 0)
+            match(third, "reconnected client could not create a workspace", lambda:
+                  any(row.get("name") == "Current session" for row in third.workspaces.values()))
+            assert all(row.get("name") != "Previous session" for row in third.workspaces.values())
+            wait_for("restarted shell did not launch", launched.exists)
             assert launched.read_text() == display_lock.stem
 
             river.terminate()
             river.wait(timeout=4)
-            wait_for("automatic proxy did not exit with River", lambda: not address.exists())
         except Exception:
             for log in sorted(runtime.glob("*.log")):
                 print(f"--- {log.name} ---")
@@ -368,9 +305,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--river", default="river")
     parser.add_argument("--triad", default="./triad")
-    parser.add_argument("--proxy", default="./wayland-proxy/target/debug/triad-wayland-proxy")
     parser.add_argument("--wlr-randr", help="also exercise output removal")
     parser.add_argument("--wtype", help="send the workspace shortcut through River")
-    parser.add_argument("--legacy", action="store_true", help="test activation against an older Triad daemon")
     smoke(parser.parse_args())
-    print("Workspace proxy smoke test passed")
+    print("Workspace protocol smoke test passed")

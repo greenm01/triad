@@ -10,7 +10,7 @@ import ../utils/behavior_log
 import
   bindings_runtime, child_process_runtime, idle_inhibit_runtime, live_restore_runtime,
   output_management_runtime, process_runner, render_invalidation, screen_mirror_runtime,
-  state
+  state, workspace_protocol_runtime
 
 type StartupConfigLoadResult* = object
   config*: Config
@@ -244,7 +244,6 @@ proc applyConfigReload*(
     },
   )
 
-
   daemon.tickCursorVisibility()
   daemon.requestBindingReconfigure("config reload")
   daemon.configWatchPaths = loaded.configPaths
@@ -254,6 +253,7 @@ proc applyConfigReload*(
   )
   daemon.postManageBroadcastPending = true
   daemon.postManageBroadcastReason = "config reload"
+  daemon.markWorkspaceProtocolDirty("config reload")
   daemon.markRenderDirty("config reload")
   broadcastNiriSnapshot(daemon.readModelSnapshot())
   writeBehaviorEvent(

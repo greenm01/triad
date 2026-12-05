@@ -53,6 +53,7 @@ proc runUnitSuites() =
     "tests/tapp_identity.nim", "tests/tcompat.nim", "tests/tstate.nim",
     "tests/thardening.nim", "tests/tjanet.nim", "tests/tlayouts.nim",
     "tests/tlogging.nim", "tests/tprotocol.nim", "tests/tsession_control.nim",
+    "tests/tworkspace_protocol.nim",
   ]:
     runTestSuite(path)
   runConfigSuites()
@@ -79,15 +80,15 @@ task tidy, "Remove local Nim build outputs and project cache artifacts":
     "tests/tcore_shell_snapshot_ipc", "tests/tcore_unmanaged_global", "tests/tstate",
     "tests/thardening", "tests/tjanet", "tests/tlayouts", "tests/tlogging",
     "tests/tprotocol", "tests/tsession_control", "tests/tstress",
-    "triad-live-smoke.events", "triad-live-smoke.log", "triad-live-smoke.out",
-    "tests/tconfig", "tests/tcore", "tests/tdod",
+    "tests/tworkspace_protocol", "triad-live-smoke.events", "triad-live-smoke.log",
+    "triad-live-smoke.out", "tests/tconfig", "tests/tcore", "tests/tdod",
   ]:
     if fileExists(path):
       rmFile(path)
 
   for path in [
     ".nimcache", "nimcache", "src/.nimcache", "src/nimcache", "tests/.nimcache",
-    "tests/nimcache", "wayland-proxy/target",
+    "tests/nimcache",
   ]:
     if dirExists(path):
       rmDir(path)
@@ -163,11 +164,9 @@ task testAll, "Run all explicit test suites":
 task liveReload,
   "Build release binaries, install them, and restart the live Triad manager":
   buildReleaseBinaries()
-  exec "sh tools/build_wayland_proxy.sh"
   exec "./triad live-reload"
 
 task debugLiveReload,
   "Build debug-symbolized binaries, install them, and restart the live Triad manager":
   buildDebugBinaries()
-  exec "sh tools/build_wayland_proxy.sh"
   exec "./triad live-reload"

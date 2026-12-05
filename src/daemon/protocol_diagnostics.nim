@@ -87,6 +87,13 @@ const ProtocolSpecs* = [
     kind: ProtocolSpecKind.Optional,
   ),
   ProtocolSpec(
+    interfaceName: "river_workspace_manager_v1",
+    minVersion: 1'u32,
+    maxBindVersion: 1'u32,
+    feature: "ext-workspace-v1 workspaces for shells and bars",
+    kind: ProtocolSpecKind.Optional,
+  ),
+  ProtocolSpec(
     interfaceName: "river_xkb_config_v1",
     minVersion: 2'u32,
     maxBindVersion: 2'u32,

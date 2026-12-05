@@ -67,18 +67,17 @@ Each profile takes:
 ## Standard Wayland Workspaces
 
 Stock Noctalia 5.6 and Waybar's `ext/workspaces` module use
-`ext-workspace-v1` to list workspaces and switch between them. On River builds
-that lack the protocol, Triad automatically starts `triad-wayland-proxy` for
-managed shells when the helper is installed. When River advertises the protocol
-itself, managed shells use River directly. Set `TRIAD_WORKSPACE_PROXY=0` in
-Triad's environment to opt out of the helper.
+`ext-workspace-v1` to list workspaces and switch between them. River serves the
+protocol, and Triad supplies the workspaces through River's
+`river-workspace-v1`. You need a River 0.6 development build from `dc654a4` or
+later; older builds show no workspace buttons.
 
-The bridge also supports creating workspaces, moving them between outputs,
-and deactivating them. Clients can remove empty, inactive dynamic workspaces.
-Each client decides which actions to expose. Noctalia 5.6 uses the bridge for
-workspace display and switching. See the
-[bridge documentation](https://github.com/greenm01/triad/blob/master/docs/ext-workspace-v1.md)
-for installation, available actions, and how to run other clients through it.
+Clients can also create workspaces, move them between outputs, and deactivate
+them. They can remove empty, inactive dynamic workspaces. Each client decides
+which actions to expose. Noctalia 5.6 uses the protocol for workspace display
+and switching. See the
+[workspace documentation](https://github.com/greenm01/triad/blob/master/docs/ext-workspace-v1.md)
+for details.
 
 ## Supported Shells
 

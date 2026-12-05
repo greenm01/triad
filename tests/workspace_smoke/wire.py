@@ -25,13 +25,14 @@ class WorkspaceClient:
         self.socket.settimeout(3)
         self.socket.connect(str(path))
         self.registry = 2
-        self.manager = 3
+        self.manager = None
         self.globals = {}
         self.workspaces = {}
         self.groups = {}
         self.outputs = {}
         self.events = []
-        self.next_id = 4
+        # libwayland servers require client object ids in allocation order.
+        self.next_id = 3
         self.send(1, 1, words(self.registry))
         self.sync()
 
@@ -108,9 +109,12 @@ class WorkspaceClient:
     def bind_manager(self):
         names = [name for name, (interface, _) in self.globals.items() if interface == MANAGER]
         assert len(names) == 1, names
+        self.manager = self.next_id
+        self.next_id += 1
         self.bind(names[0], MANAGER, 1, self.manager)
+        # River sends the initial state at bind but no done until its next
+        # manage sequence or wl_output bind, so callers wait with match().
         self.sync()
-        assert (self.manager, 2) in self.events, "initial snapshot did not end in done"
 
     def bind_outputs(self, version=2):
         for name, (interface, _) in self.globals.items():

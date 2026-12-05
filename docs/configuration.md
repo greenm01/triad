@@ -86,8 +86,8 @@ capture-session {
 Manage shells and status bars in the `shells` block. Triad sets `$TRIAD_SOCKET` for every profile. Use `niri-compat #true` if a shell needs the Niri IPC facade and `$NIRI_SOCKET`.
 
 For standard Wayland workspace buttons, use stock Noctalia 5.6 or Waybar's
-`ext/workspaces` module. Triad starts the installed
-[workspace proxy](ext-workspace-v1.md) as needed for managed shells.
+`ext/workspaces` module. They need a River build with
+[`river-workspace-v1`](ext-workspace-v1.md).
 
 **Example Profile:**
 ```kdl

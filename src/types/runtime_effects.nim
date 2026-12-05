@@ -15,6 +15,7 @@ type
     EffBroadcastJson
     EffBroadcastTriadJson
     EffBroadcastWindowChanged
+    EffWorkspacesChanged
     EffOpStartPointer
     EffOpEnd
     EffSetFullscreen

@@ -626,3 +626,5 @@ proc addPostUpdateEffects*(
       if msg.kind.shouldBroadcastTriadStateChanged() or workspaceSnapshotChanged or
           overviewWorkspaceChanged:
         effects.add(after.broadcastTriadStateChanged())
+    if workspaceSnapshotChanged or msg.kind.shouldBroadcastOutputsChanged():
+      effects.add(Effect(kind: EffectKind.EffWorkspacesChanged))

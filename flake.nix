@@ -70,27 +70,10 @@
             };
           };
 
-          triadWaylandProxy = pkgs.rustPlatform.buildRustPackage {
-            pname = "triad-wayland-proxy";
-            version = "0.1.0";
-            src = lib.cleanSourceWith {
-              src = ./wayland-proxy;
-              filter = path: type: type != "directory" || baseNameOf path != "target";
-            };
-            cargoLock.lockFile = ./wayland-proxy/Cargo.lock;
-            meta = {
-              description = "Wayland workspace protocol bridge for Triad";
-              license = lib.licenses.mit;
-              platforms = lib.platforms.linux;
-              mainProgram = "triad-wayland-proxy";
-            };
-          };
-
           dankShell = inputs.dank-material-shell.packages.${system}.dms-shell;
 
           sessionRuntimePackages = [
             triad
-            triadWaylandProxy
             pkgs.river
             pkgs.dbus
             pkgs.pipewire
@@ -117,7 +100,6 @@
 
           managerLoop = pkgs.writeShellApplication {
             name = "triad-manager-loop";
-            runtimeInputs = [ triadWaylandProxy ];
             text = ''
               export TRIAD_BIN="''${TRIAD_BIN:-${triad}/bin/triad}"
               exec ${triad}/libexec/triad/triad-manager-loop
@@ -256,7 +238,6 @@
         {
           inherit
             triad
-            triadWaylandProxy
             triadSession
             riverTriadSession
             managerLoop

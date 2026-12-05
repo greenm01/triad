@@ -15,7 +15,8 @@ import
   capture_sessions_runtime, child_process_runtime, idle_inhibit_runtime,
   ipc_broadcast_runtime, live_restore_runtime, manage_requests,
   output_management_runtime, process_runner, protocol_surface_runtime, render_runtime,
-  screenshot_runner, spawn_context, state, render_invalidation
+  screenshot_runner, spawn_context, state, render_invalidation,
+  workspace_protocol_runtime
 
 proc applyManagedSpawnPlacement(daemon: ptr TriadDaemon, eff: Effect) {.async.} =
   let client = newSessionControlClient(session_logs.stateDir() / "shell-manager.sock")
@@ -239,6 +240,8 @@ proc executeEffect*(daemon: var TriadDaemon, eff: Effect) =
     daemon.enqueueTriadBroadcast(payload, eff.triadEventName)
   of EffectKind.EffBroadcastWindowChanged:
     daemon.executeWindowChangedBroadcast(eff)
+  of EffectKind.EffWorkspacesChanged:
+    daemon.markWorkspaceProtocolDirty("workspaces changed")
   of EffectKind.EffSpawnScreenLock:
     daemon.trackChildProcess(
       spawnScreenLock(daemon.runtimeState.model, eff.screenLockCommand)

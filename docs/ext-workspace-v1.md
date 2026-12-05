@@ -1,89 +1,64 @@
 # ext-workspace-v1
 
-## Triad Wayland proxy
-
-Triad ships an optional proxy for Wayland clients that use `ext-workspace-v1`.
-It adds the workspace protocol on a separate Wayland socket and forwards the
-client's other Wayland traffic to River. The proxy uses River's native workspace
-global when the compositor already advertises one. Noctalia, Waybar's
-`ext/workspaces` module, and other workspace clients use the same socket and
-protocol. Waybar's module uses `"on-click": "activate"` for click-to-switch.
-
-Build the helper with Rust 1.89 or later from the Triad checkout. The usual Nim
-build works independently of the helper.
-
-```sh
-cargo build --release --locked --manifest-path wayland-proxy/Cargo.toml
-install -Dm755 wayland-proxy/target/release/triad-wayland-proxy ~/.local/bin/triad-wayland-proxy
-```
-
-When the helper is installed, Triad checks River at each managed shell launch.
-On builds without `ext-workspace-v1`, Triad starts or reuses the proxy and gives
-the shell its display. When River advertises the protocol, Triad launches the
-shell on River's display. Existing shell profiles work as written. A running
-shell picks up the new display on its next launch. Set `TRIAD_WORKSPACE_PROXY=0`
-in Triad's environment to opt out.
-
-The native session installer and `nimble liveReload` build and install the
-helper when Cargo is available. The Nix `triadSession` package includes it.
-Any other Wayland client can use the running proxy with
-`triad-wayland-proxy run -- COMMAND ARGUMENTS`. For manual sessions, start it
-first with `triad-wayland-proxy serve`.
-
-The default socket is `$XDG_RUNTIME_DIR/triad-workspaces-$WAYLAND_DISPLAY`
-using the basename of River's display. Both commands accept `--socket PATH`
-to select a different listener. `serve` uses the session's Triad sockets by
-default. For a custom session, `TRIAD_SOCKET` overrides the state and workspace
-action endpoint, and `TRIAD_NIRI_SOCKET` overrides the activation fallback for
-older daemons. The helper exits when its River session ends.
-
-The proxy lists workspaces and accepts create, activate, assign, deactivate,
-and remove requests. Each Wayland commit applies one batch in Triad. Creation
-keeps an empty workspace available without taking focus. Assignment preserves
-focus on the current output and replaces a moved workspace if one was visible
-there. Deactivation selects another workspace on the same output when available.
-Removal is available for empty, inactive dynamic workspaces.
-
-Stock Noctalia 5.6 uses the protocol for workspace display and switching.
-See [Shell Setup](https://triadwm.org/configuration/shell-setup/) for current
-Noctalia and Waybar configuration examples.
-
-Protocol versions it forwards are bounded by the bundled proxy library.
-Upstream Wayland peer credentials identify the proxy process, which can affect
-PID-based window rules. The session display continues to accept direct
-connections.
-
-With both binaries built, the isolated smoke test is available through
-`python3 wayland-proxy/tests/smoke.py`. Add `--wlr-randr /path/to/wlr-randr` to
-exercise output removal and `--wtype /path/to/wtype` to send a workspace
-shortcut through River.
-
-## Protocol and compositor support
-
-Triad already has native IPC. It also has a Niri-compatible path for shells that
-expect Niri's workspace stream. `ext-workspace-v1` is the better path for
-workspace buttons.
-
-The protocol gives shells the workspace list, state, and grouping. Clients can
-request activation, deactivation, assignment to a group, creation, and removal
-according to the capabilities advertised on each object.
-
-The shape:
+Shells and bars show Triad workspaces through the standard `ext-workspace-v1`
+protocol. River serves it. Triad, as River's window manager, describes its
+workspaces with River's `river-workspace-v1` protocol and handles the requests
+River passes back.
 
 ```
 Triad workspace state
-  -> ext-workspace-v1 server
-       -> shell or bar
+  -> river-workspace-v1 (Triad to River)
+       -> ext-workspace-v1 (River to shells and bars)
 ```
 
-The shell does not need to speak Triad IPC. Triad does not need a private
-adapter for every shell.
+The shell doesn't need to speak Triad IPC, and Triad doesn't need a private
+adapter for each shell. Noctalia, Waybar's `ext/workspaces` module, and other
+`ext-workspace-v1` clients connect to River's display as usual. Waybar's module
+uses `"on-click": "activate"` for click-to-switch.
 
-River is moving the same way. In issue 1402, the plan is to expose a
-`river-workspace-v1` protocol that proxies `ext-workspace-v1` through to the
-window manager. The useful lesson is not the River-specific wrapper. It is the
-direction: stop inventing one workspace IPC per shell, and use the protocol
-Waybar already understands.
+## Requirements
+
+`river-workspace-v1` arrived in River 0.6 development builds at `dc654a4`.
+Triad binds it when River advertises it. On older River builds, shells get no
+workspace list; Niri-compatible IPC still works for shells that support it.
+
+Earlier Triad releases shipped `triad-wayland-proxy` to fill this gap. Triad no
+longer ships or starts it, and the session installer and `nimble liveReload`
+remove an installed copy. A shell launched through the proxy keeps its old
+`WAYLAND_DISPLAY` until it is relaunched, so restart it after updating.
+
+## What shells see
+
+- Each output is a workspace group. Clients can create a workspace in a group;
+  Triad creates it empty and doesn't move focus to it.
+- Configured workspaces, workspaces created through the protocol, occupied
+  workspaces, and the workspaces shown on an output appear in the list.
+- A workspace shown on its output is `active`. Coordinates follow Triad's
+  workspace order.
+- Every workspace can be activated. Workspaces with a tag can also be
+  deactivated, which shows another workspace on the same output, and assigned
+  to another output, which keeps focus on the current output and replaces the
+  moved workspace there if it was shown. Empty, inactive dynamic workspaces can
+  be removed.
+- Triad applies all requests from one client commit in one batch, removals
+  first, so a workspace created in the same commit can reuse a freed slot.
+
+River sends the initial workspace list when a client binds the manager, but it
+sends the `done` event only at the end of its next manage sequence or when the
+client binds a `wl_output`.
+
+## Testing
+
+With River and Triad built, `tests/workspace_smoke/smoke.py` runs a headless
+two-output River session with `triad supervise` and drives `ext-workspace-v1`
+over the Wayland wire protocol:
+
+```sh
+python3 tests/workspace_smoke/smoke.py --river /path/to/river --triad ./triad
+```
+
+Add `--wlr-randr /path/to/wlr-randr` to exercise output removal and
+`--wtype /path/to/wtype` to send a workspace shortcut through River.
 
 ## Shells and Bars
 
@@ -92,7 +67,7 @@ what matters for an `ext-workspace-v1` integration.
 
 | Shell or bar | Current README path | ext-workspace-v1 status | Triad note |
 | :--- | :--- | :--- | :--- |
-| [Noctalia v5](https://github.com/noctalia-dev/noctalia) | `ext-workspace-v1`. Upstream 5.6 also reads window metadata from the Niri socket. | Upstream 5.6 has an `ext-workspace-v1` backend. | Triad uses the installed proxy for managed shell launches on River builds that lack native workspace support. |
+| [Noctalia v5](https://github.com/noctalia-dev/noctalia) | `ext-workspace-v1`. Upstream 5.6 also reads window metadata from the Niri socket. | Upstream 5.6 has an `ext-workspace-v1` backend. | Works through River's `ext-workspace-v1` with no extra setup. |
 | [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell) | Niri IPC; native IPC fork/PR pending | Documented for workspace integration | Good target for the standard workspace path. |
 | [Waybar](https://github.com/Alexays/Waybar) | Niri IPC; native IPC fork/PR pending | Uses `ext/workspaces` | Verified with Waybar 0.15. |
 | [Wayle](https://github.com/wayle-rs/wayle) | Niri IPC; native IPC fork/PR pending | Not confirmed in public docs | Track as a later shell target. Current public docs describe compositor-specific workspace modules. |

@@ -353,9 +353,8 @@ shells {
 
 The profile commands are plain argv-style entries. Replace them with the shell
 or bar commands you use. For workspace buttons, configure Waybar's
-`ext/workspaces` module. On River builds that lack `ext-workspace-v1`, install
-the [workspace proxy](docs/ext-workspace-v1.md). `nimble installSession` builds
-and installs it when Rust 1.89 or later and Cargo are available.
+`ext/workspaces` module. It needs a River build with `river-workspace-v1`; see
+[ext-workspace-v1](docs/ext-workspace-v1.md).
 
 See `examples/config/niltempus_config.kdl` in the
 GitHub repository for a setup with multiple profiles, including Noctalia and

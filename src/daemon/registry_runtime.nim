@@ -5,6 +5,7 @@ import protocols/river/client as river
 import protocols/river_input_management/client as riverInput
 import protocols/river_libinput_config/client as riverLibinput
 import protocols/river_layer_shell/client as riverLayer
+import protocols/river_workspace/client as riverWorkspace
 import protocols/river_xkb_config/client as riverXkbConfig
 import protocols/river_xkb_bindings/client as riverXkb
 import protocols/wlr_output_management/client as wlrOutput
@@ -17,7 +18,8 @@ import ../core/msg
 import
   bindings_runtime, idle_inhibit_runtime, input_runtime, manage_requests, message_queue,
   output_management_runtime, protocol_diagnostics, protocol_surface_runtime,
-  river_manager_runtime, river_outputs_runtime, state, wayland_helpers
+  river_manager_runtime, river_outputs_runtime, state, wayland_helpers,
+  workspace_protocol_runtime
 
 proc noteAdvertisedProtocol(
     daemon: var TriadDaemon, interfaceName: string, version: uint32
@@ -152,6 +154,19 @@ proc handleGlobal*(
     for seat in daemon.seatPointers:
       daemon[].attachLayerSeat(seat)
     info "Bound to river_layer_shell_v1",
+      name = name, advertisedVersion = version, boundVersion = boundVersion
+  elif interfaceName == "river_workspace_manager_v1":
+    # River advertises this after river_window_manager_v1, so Triad's manager
+    # bind reaches River first; River ignores binds from inactive managers.
+    let boundVersion = protocolBindVersion(interfaceName, version)
+    if boundVersion == 0'u32:
+      return
+    daemon.riverWorkspaceManager = cast[ptr riverWorkspace.RiverWorkspaceManagerV1](registry.`bind`(
+      name, riverWorkspace.river_workspace_manager_v1_interface.addr, boundVersion
+    ))
+    daemon[].noteBoundProtocol(interfaceName, boundVersion)
+    daemon[].markWorkspaceProtocolDirty("bound")
+    info "Bound to river_workspace_manager_v1",
       name = name, advertisedVersion = version, boundVersion = boundVersion
   elif interfaceName == "river_xkb_bindings_v1":
     let boundVersion = protocolBindVersion(interfaceName, version)
