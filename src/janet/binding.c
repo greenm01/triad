@@ -457,7 +457,8 @@ static void harden_sandbox(void) {
     JANET_SANDBOX_SIGNAL |
     JANET_SANDBOX_HRTIME |
     JANET_SANDBOX_CHROOT |
-    JANET_SANDBOX_UNMARSHAL);
+    JANET_SANDBOX_UNMARSHAL |
+    JANET_SANDBOX_LOCALE);
 }
 
 static int eval_source_with_timer(

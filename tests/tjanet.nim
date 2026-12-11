@@ -2916,7 +2916,7 @@ suite "embedded Janet runtime":
       """(os/getenv "HOME")""", """(file/open "/tmp/triad-janet-sandbox" :w)""",
       """(net/connect "127.0.0.1" "1")""", """(native/load "libc.so.6")""",
       """(eval "(+ 1 2)")""", """(compile '(+ 1 2))""",
-      """(debug/stack (fiber/new (fn [] nil)))""",
+      """(debug/stack (fiber/new (fn [] nil)))""", """(os/setlocale "C")""",
     ]:
       let evaluated = runtime.evalSource(testSnapshot(), source)
 
