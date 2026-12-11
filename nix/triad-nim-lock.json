@@ -152,9 +152,9 @@
     },
     {
       "method": "fetchzip",
-      "url": "https://github.com/greenm01/nimkdl/archive/2158d8ae2fd1eaa4985e874c1aa628e8a456369c.tar.gz",
-      "rev": "2158d8ae2fd1eaa4985e874c1aa628e8a456369c",
-      "sha256": "07zian1zp25j30k6ddmnjaab889wibhis4y4lcnzbv8lm5fkf8db",
+      "url": "https://github.com/greenm01/nimkdl/archive/7d115e0860192dbf6ed6566c6dbb5717488eb392.tar.gz",
+      "rev": "7d115e0860192dbf6ed6566c6dbb5717488eb392",
+      "sha256": "0xilddl0crminsgfz85dnm6i0h055ai5cq4cy3ys0kfrmnjd4gyg",
       "srcDir": "src",
       "packages": [
         "nimkdl"
