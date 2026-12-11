@@ -10,7 +10,7 @@ bin = @["triad", "triad_niri", "triad_mirror"]
 # Dependencies
 
 requires "nim >= 2.2.4"
-requires "nimkdl >= 2.1.3"
+requires "nimkdl >= 2.2.0"
 requires "https://github.com/panno8M/wayland-nim == 0.1.0"
 requires "https://github.com/Nimaoth/fsnotify >= 0.1.6"
 requires "chronicles >= 0.10.3"

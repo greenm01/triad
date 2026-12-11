@@ -247,8 +247,8 @@
       }
     },
     "nimkdl": {
-      "version": "2.1.3",
-      "vcsRevision": "7d115e0860192dbf6ed6566c6dbb5717488eb392",
+      "version": "2.2.0",
+      "vcsRevision": "54e28071bc8c95f3f13c81bc5a24f3321061cb7a",
       "url": "",
       "downloadMethod": "git",
       "dependencies": [
@@ -258,7 +258,7 @@
         "unicodedb"
       ],
       "checksums": {
-        "sha1": "d776ea2f9af8afaed9e71b4b21b15e318a6e667a"
+        "sha1": "78991651f11896cef69712efc2e63e3f2e52af37"
       }
     },
     "nimsimd": {
