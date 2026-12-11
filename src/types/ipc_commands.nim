@@ -127,6 +127,7 @@ type
     ShowHotkeyOverlay
     HideHotkeyOverlay
     ToggleHotkeyOverlay
+    DismissConfigError
     MoveToScratchpad
     MoveToNamedScratchpad
     ToggleScratchpad
@@ -454,6 +455,7 @@ const
     (text: "show-hotkey-overlay", id: CommandId.ShowHotkeyOverlay, canonical: true),
     (text: "hide-hotkey-overlay", id: CommandId.HideHotkeyOverlay, canonical: true),
     (text: "toggle-hotkey-overlay", id: CommandId.ToggleHotkeyOverlay, canonical: true),
+    (text: "dismiss-config-error", id: CommandId.DismissConfigError, canonical: true),
     (text: "move-to-scratchpad", id: CommandId.MoveToScratchpad, canonical: true),
     (
       text: "move-to-named-scratchpad",
@@ -703,6 +705,7 @@ const
     rows[CommandId.ShowHotkeyOverlay] = CommandMeta(argShape: NoArgs, defined: true)
     rows[CommandId.HideHotkeyOverlay] = CommandMeta(argShape: NoArgs, defined: true)
     rows[CommandId.ToggleHotkeyOverlay] = CommandMeta(argShape: NoArgs, defined: true)
+    rows[CommandId.DismissConfigError] = CommandMeta(argShape: NoArgs, defined: true)
     rows[CommandId.MoveToScratchpad] = CommandMeta(argShape: NoArgs, defined: true)
     rows[CommandId.MoveToNamedScratchpad] =
       CommandMeta(argShape: RequiredName, defined: true)

@@ -4,18 +4,21 @@ import protocols/river/client as river
 import protocols/river_layer_shell/client as riverLayer
 import protocols/river_xkb_bindings/client as riverXkb
 import protocols/river_xkb_config/client as riverXkbConfig
+import ../config/parser
+import ../state/engine
 import ../core/[effects, niri_state, triad_state]
 import ../ipc/socket
 import ../systems/daemon_view
 import ../session/[logs as session_logs, session_control, session_control_client]
 from ../types/core import OutputId
 import ../types/projection_values
+from ../types/runtime_values import ConfigNotificationEvent
 import ../utils/behavior_log
 import
   capture_sessions_runtime, child_process_runtime, idle_inhibit_runtime,
   ipc_broadcast_runtime, live_restore_runtime, manage_requests,
-  output_management_runtime, process_runner, protocol_surface_runtime, render_runtime,
-  screenshot_runner, spawn_context, state, render_invalidation,
+  output_management_runtime, process_runner, protocol_surface_runtime, reload_runtime,
+  render_runtime, screenshot_runner, spawn_context, state, render_invalidation,
   workspace_protocol_runtime
 
 proc applyManagedSpawnPlacement(daemon: ptr TriadDaemon, eff: Effect) {.async.} =
@@ -271,6 +274,24 @@ proc executeEffect*(daemon: var TriadDaemon, eff: Effect) =
     if daemon.riverManager != nil:
       daemon.riverManager.stop()
   of EffectKind.EffTriadReload:
+    # A restart loads the config from disk; refuse it while that config is
+    # broken so a typo can't swap the running session onto fallback settings.
+    let candidate = loadConfigStrict(daemon.configPath)
+    if not candidate.ok:
+      warn "Triad reload refused; config is invalid",
+        path = daemon.configPath, error = candidate.error
+      writeBehaviorEvent(
+        "triad_reload_refused", %*{"path": daemon.configPath, "error": candidate.error}
+      )
+      discard daemon.runtimeState.model.showConfigError(
+        "Config error: Triad reload refused", candidate.issues.issueLines()
+      )
+      daemon.markRenderDirty("triad reload refused")
+      daemon.dispatchConfigNotification(
+        daemon.runtimeState.model, ConfigNotificationEvent.ConfigReloadFailed,
+        candidate.error,
+      )
+      return
     let restore = daemon.writeCurrentLiveRestoreState()
     if not restore.ok:
       warn "Triad reload rejected; live restore snapshot could not be written",

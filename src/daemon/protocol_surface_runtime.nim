@@ -13,9 +13,9 @@ from ../types/projection_values import
   ProjectedBspPreselection, ProjectedFrameEmptyChrome, ProjectedFrameTabBar
 import ../types/runtime_values
 import
-  bsp_preselection_render, exit_session_dialog_render, frame_tab_bar_render,
-  hotkey_overlay_render, layout_switch_toast_render, overview_overlay_render,
-  pixel_buffer, pointer_drop_preview_render, protocol_surfaces,
+  bsp_preselection_render, config_error_render, exit_session_dialog_render,
+  frame_tab_bar_render, hotkey_overlay_render, layout_switch_toast_render,
+  overview_overlay_render, pixel_buffer, pointer_drop_preview_render, protocol_surfaces,
   recent_windows_overlay_render, state, wayland_helpers
 from std/posix import nil
 
@@ -43,6 +43,9 @@ template exitSessionConfirmSurfaceId(daemon: TriadDaemon): untyped =
 
 template layoutSwitchToastSurfaceId(daemon: TriadDaemon): untyped =
   daemon.protocolSurfaceRuntime.layoutSwitchToastSurfaceId
+
+template configErrorSurfaceId(daemon: TriadDaemon): untyped =
+  daemon.protocolSurfaceRuntime.configErrorSurfaceId
 
 template overviewSurfaceByOutput(daemon: TriadDaemon): untyped =
   daemon.protocolSurfaceRuntime.overviewSurfaceByOutput
@@ -93,6 +96,8 @@ proc createProtocolBuffer(daemon: TriadDaemon, kind: ProtocolSurfaceKind): ptr B
     of ProtocolSurfaceKind.PskExitSessionConfirm:
       0x11111100'u32 or alpha
     of ProtocolSurfaceKind.PskLayoutSwitchToast:
+      0x11111100'u32 or alpha
+    of ProtocolSurfaceKind.PskConfigError:
       0x11111100'u32 or alpha
     of ProtocolSurfaceKind.PskOverview:
       0x00000000'u32 or alpha
@@ -454,6 +459,31 @@ proc ensureLayoutSwitchToastSurface*(daemon: var TriadDaemon) =
   debug "Created layout-switch toast shell surface",
     shellSurfaceId = daemon.layoutSwitchToastSurfaceId
 
+proc ensureConfigErrorSurface*(daemon: var TriadDaemon) =
+  if not daemon.currentModel.protocolSurfaces.enabled:
+    return
+  if daemon.configErrorSurfaceId != 0 and
+      daemon.surfaceTable.hasKey(daemon.configErrorSurfaceId):
+    return
+  if daemon.riverManager == nil or daemon.compositor == nil:
+    return
+  var surf = daemon.createProtocolWlSurface(ProtocolSurfaceKind.PskConfigError)
+  if surf.surface == nil:
+    warn "Unable to create config-error wl_surface"
+    return
+  surf.shellSurface = daemon.riverManager.getShellSurface(surf.surface)
+  if surf.shellSurface == nil:
+    warn "Unable to create config-error shell surface"
+    daemon.destroyProtocolSurface(surf)
+    return
+  surf.node = surf.shellSurface.getNode()
+  daemon.configErrorSurfaceId = surf.shellSurface.id()
+  daemon.shellSurfacePointers[daemon.configErrorSurfaceId] = surf.shellSurface
+  daemon.commitProtocolSurface(surf)
+  daemon.surfaceTable[daemon.configErrorSurfaceId] = surf
+  debug "Created config-error shell surface",
+    shellSurfaceId = daemon.configErrorSurfaceId
+
 proc ensureOverviewSurface*(daemon: var TriadDaemon, outputId: OutputId) =
   if not daemon.currentModel.protocolSurfaces.enabled:
     return
@@ -786,6 +816,48 @@ proc syncExitSessionConfirmSurface*(daemon: var TriadDaemon, screen: Rect) =
     surf.node.setPosition(placement.x, placement.y)
     surf.node.placeTop()
   daemon.surfaceTable[daemon.exitSessionConfirmSurfaceId] = surf
+
+proc syncConfigErrorSurface*(daemon: var TriadDaemon, screen: Rect) =
+  ## Shows the config-error banner while the model says so. It takes no
+  ## input, so it never steals focus or keys from the session.
+  if not daemon.currentModel.configErrorOpen:
+    if daemon.configErrorSurfaceId != 0 and
+        daemon.surfaceTable.hasKey(daemon.configErrorSurfaceId):
+      var surf = daemon.surfaceTable[daemon.configErrorSurfaceId]
+      surf.inputW = 0
+      surf.inputH = 0
+      let buffer = daemon.createProtocolBuffer(ProtocolSurfaceKind.PskConfigError)
+      if buffer != nil:
+        surf.setProtocolSurfaceBuffer(buffer, 1, 1)
+      if surf.node != nil:
+        surf.node.placeBottom()
+      daemon.commitProtocolSurface(surf)
+      daemon.surfaceTable[daemon.configErrorSurfaceId] = surf
+    return
+
+  daemon.ensureConfigErrorSurface()
+  if daemon.configErrorSurfaceId == 0 or
+      not daemon.surfaceTable.hasKey(daemon.configErrorSurfaceId):
+    return
+
+  let rendered = renderConfigErrorBuffer(
+    screen, daemon.currentModel.configErrorTitle, daemon.currentModel.configErrorIssues
+  )
+  var surf = daemon.surfaceTable[daemon.configErrorSurfaceId]
+  let buffer = daemon.createArgbShmBuffer(rendered)
+  if buffer != nil:
+    surf.setProtocolSurfaceBuffer(buffer, rendered.width, rendered.height)
+  else:
+    warn "Config-error buffer unavailable"
+    return
+  surf.inputW = 0
+  surf.inputH = 0
+  daemon.commitProtocolSurface(surf)
+  if surf.node != nil:
+    let placement = configErrorPlacement(screen, surf.bufferW, surf.bufferH)
+    surf.node.setPosition(placement.x, placement.y)
+    surf.node.placeTop()
+  daemon.surfaceTable[daemon.configErrorSurfaceId] = surf
 
 proc syncLayoutSwitchToastSurface*(daemon: var TriadDaemon, screen: Rect) =
   if not daemon.currentModel.layoutSwitchToastOpen:
@@ -1269,6 +1341,7 @@ proc destroyAllProtocolSurfaces*(daemon: var TriadDaemon) =
   daemon.hotkeyOverlaySurfaceId = 0
   daemon.exitSessionConfirmSurfaceId = 0
   daemon.layoutSwitchToastSurfaceId = 0
+  daemon.configErrorSurfaceId = 0
   daemon.overviewSurfaceByOutput.clear()
   daemon.recentWindowsSurfaceId = 0
   daemon.recentWindowsChromeSurfaceId = 0

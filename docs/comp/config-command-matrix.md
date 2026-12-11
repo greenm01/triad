@@ -448,7 +448,7 @@ Text IPC and bind commands:
   `keyboard-shortcuts-inhibit`, `stop-manager`, `triad-reload`,
   `exit-session`, `config-reload`, `screenshot`, `screenshot-screen`,
   `screenshot-window`, `show-hotkey-overlay`, `hide-hotkey-overlay`,
-  `toggle-hotkey-overlay`.
+  `toggle-hotkey-overlay`, `dismiss-config-error`.
 - Layout: short layout IDs such as `scroller`, `notion`, `dwindle`,
   `center-tile`, `spiral`, and `i3`; legacy aliases `layout-scroller`, `layout-vertical-scroller`,
   `layout-tile`, `layout-grid`, `layout-monocle`, `layout-deck`,

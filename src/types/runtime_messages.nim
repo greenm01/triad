@@ -229,6 +229,7 @@ type
     CmdShowHotkeyOverlay
     CmdHideHotkeyOverlay
     CmdToggleHotkeyOverlay
+    CmdDismissConfigError
     CmdTick
     CmdExpireStartupWindowRules
     CmdConfigReload

@@ -594,6 +594,9 @@ type
     hotkeyOverlayOpen*: bool
     hotkeyOverlayShownOnce*: bool
     exitSessionConfirmOpen*: bool
+    configErrorOpen*: bool ## The config-error banner is showing.
+    configErrorTitle*: string
+    configErrorIssues*: seq[string]
     overviewSelectedWindow*: WindowId
     recentWindowsActive*: bool
     recentWindowsOpenElapsedMs*: int32

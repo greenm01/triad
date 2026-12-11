@@ -470,6 +470,7 @@ type
     pendingSpawnPlacements*: seq[SpawnPlacementContext]
 
     configPath*: string
+    lastGoodConfigPath*: string ## Empty disables the last-good cache.
     configWatchPaths*: seq[string]
     watcher*: Watcher
     configReloadDebouncer*: ConfigReloadDebouncer

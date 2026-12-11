@@ -619,6 +619,8 @@ proc dispatchKeyBinding*(
     daemon: var TriadDaemon, request: BindingDispatchRequest
 ): BindingDispatchResult =
   let spec = parseKeySpec(request.binding)
+  if spec.error.len > 0:
+    return request.bindingDispatchFailure(spec.error & ": " & request.binding)
   if spec.keySym == 0'u32:
     return request.bindingDispatchFailure("invalid key binding: " & request.binding)
 
@@ -646,6 +648,8 @@ proc dispatchPointerBinding*(
     daemon: var TriadDaemon, request: BindingDispatchRequest
 ): BindingDispatchResult =
   let spec = parseKeySpec(request.binding)
+  if spec.error.len > 0:
+    return request.bindingDispatchFailure(spec.error & ": " & request.binding)
   let button = buttonValue(spec.key)
   if button == 0:
     return request.bindingDispatchFailure("invalid pointer binding: " & request.binding)
@@ -677,6 +681,8 @@ proc dispatchAxisBinding*(
   if request.ticks <= 0 or request.ticks > 100:
     return request.bindingDispatchFailure("axis ticks must be in 1..100")
   let spec = parseKeySpec(request.binding)
+  if spec.error.len > 0:
+    return request.bindingDispatchFailure(spec.error & ": " & request.binding)
   let direction = axisDirectionValue(spec.key)
   if direction == AxisBindingDirection.AxisNone:
     return request.bindingDispatchFailure("invalid axis binding: " & request.binding)
@@ -704,6 +710,8 @@ proc dispatchGestureBinding*(
   if request.fingers == 0:
     return request.bindingDispatchFailure("gesture fingers must be greater than zero")
   let spec = parseKeySpec(request.binding)
+  if spec.error.len > 0:
+    return request.bindingDispatchFailure(spec.error & ": " & request.binding)
   let direction = gestureDirectionValue(spec.key)
   if direction == GestureBindingDirection.GestureNone:
     return request.bindingDispatchFailure("invalid gesture binding: " & request.binding)

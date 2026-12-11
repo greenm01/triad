@@ -9,6 +9,7 @@ type
     PskHotkeyOverlay
     PskExitSessionConfirm
     PskLayoutSwitchToast
+    PskConfigError
     PskOverview
     PskRecentWindows
     PskRecentWindowsChrome
@@ -42,6 +43,7 @@ type
     hotkeyOverlaySurfaceId*: uint32
     exitSessionConfirmSurfaceId*: uint32
     layoutSwitchToastSurfaceId*: uint32
+    configErrorSurfaceId*: uint32
     overviewSurfaceByOutput*: Table[OutputId, uint32]
     recentWindowsSurfaceId*: uint32
     recentWindowsChromeSurfaceId*: uint32

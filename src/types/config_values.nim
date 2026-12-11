@@ -67,11 +67,21 @@ type
     accentColorSet*: bool
     accentColor*: uint32
 
+  ConfigIssue* = object
+    ## One config problem. `line` and `col` are 1-based; 0 means unknown.
+    file*: string
+    line*: int
+    col*: int
+    message*: string
+    detail*: string ## Multi-line context such as a source snippet.
+
   ConfigLoadResult* = object
     ok*: bool
     config*: Config
-    configPaths*: seq[string]
-    error*: string
+    configPaths*: seq[string] ## Files read; on failure, those reached.
+    issues*: seq[ConfigIssue]
+    error*: string ## Issues formatted one per line.
+    document*: KdlDoc ## The merged document, includes inlined; set when ok.
 
   ConfigDocument* = object
     nodes*: KdlDoc

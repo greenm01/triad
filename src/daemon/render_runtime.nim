@@ -501,5 +501,6 @@ proc renderDesiredPlacements*(daemon: var TriadDaemon) =
           chrome.node.placeTop()
       daemon.surfaceTable[daemon.recentWindowsChromeSurfaceId] = chrome
   daemon.syncLayoutSwitchToastSurface(screen)
+  daemon.syncConfigErrorSurface(screen)
   daemon.syncExitSessionConfirmSurface(screen)
   daemon.syncScreenMirrors()

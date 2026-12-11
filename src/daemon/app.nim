@@ -116,7 +116,15 @@ proc validateConfigFromArgs(args: seq[string]) =
   let configPath = configPathFromArgs(args)
   let loaded = loadConfigStrict(configPath)
   if not loaded.ok:
-    stderr.writeLine("triad: config invalid: " & loaded.error)
+    let count = loaded.issues.len
+    stderr.writeLine(
+      "triad: config invalid: " & $count & (if count == 1: " problem" else: " problems")
+    )
+    for issue in loaded.issues:
+      if issue.detail.len > 0:
+        stderr.writeLine(issue.detail.strip(leading = false))
+      else:
+        stderr.writeLine(issue.formatConfigIssue())
     quit 1
   let janetError = validateJanetConfig(loaded.config.janet)
   if janetError.len > 0:
@@ -1148,6 +1156,7 @@ proc main*(): int =
       behaviorLog = behaviorLogEnabled()
 
   daemon.pendingLiveRestorePath = defaultLiveRestorePath()
+  daemon.lastGoodConfigPath = defaultLastGoodConfigPath()
   let hadRestoreSnapshot = fileExists(daemon.pendingLiveRestorePath)
 
   let sessionProblem = currentWaylandSessionProblem()
@@ -1188,6 +1197,14 @@ proc main*(): int =
   let initialLoaded = daemon.loadStartupConfig()
   let initialConfig = initialLoaded.config
   daemon.runtimeState = initRuntimeStateFromConfig(initialConfig)
+  if initialLoaded.source != StartupConfigSource.User:
+    discard daemon.runtimeState.model.showConfigError(
+      initialLoaded.source.startupConfigErrorTitle(), initialLoaded.issues.issueLines()
+    )
+    daemon.dispatchConfigNotification(
+      daemon.runtimeState.model, ConfigNotificationEvent.ConfigReloadFailed,
+      initialLoaded.error,
+    )
   daemon.janetRuntime = initJanetRuntime(daemon.runtimeState.model.janet)
   daemon.writeMemorySample("startup")
   daemon.installInputRuntimeHooks()
@@ -1196,7 +1213,11 @@ proc main*(): int =
   daemon.resetOutputManagementRetry()
   daemon.applyOutputManagementConfig("initial config")
   daemon.configureSwitchEventRuntime("initial config")
-  info "Initial config loaded", path = daemon.configPath
+  if initialLoaded.source == StartupConfigSource.User:
+    info "Initial config loaded", path = daemon.configPath
+  else:
+    warn "Initial config invalid; running fallback",
+      path = daemon.configPath, fallback = $initialLoaded.source
 
   daemon.pendingLiveRestore = loadLiveRestoreState(daemon.pendingLiveRestorePath)
   if daemon.pendingLiveRestore.isSome:
@@ -1416,8 +1437,11 @@ proc main*(): int =
       inc daemon.loopCounters.configReloadsDue
       daemon.enqueue(Msg(kind: MsgKind.CmdConfigReload))
 
-    # Process Message Queue
-    if processQueuedMessages(daemon.configPath, niriSocketPath):
+    # Process Message Queue. A rejected reload can still widen the watch
+    # list (a new include), so re-register when it changes either way.
+    let watchedBefore = daemon.configWatchPaths
+    if processQueuedMessages(daemon.configPath, niriSocketPath) or
+        daemon.configWatchPaths != watchedBefore:
       configureConfigWatcher()
     if daemon.shouldExit:
       asyncCheck wmSessionControl.sendSessionControl(SessionControlKind.ManagerStopping)

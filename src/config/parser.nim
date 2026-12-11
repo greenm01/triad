@@ -1,11 +1,11 @@
-import std/[options, strutils]
+import std/[algorithm, options, os, strutils]
 import regex
 import chronicles, kdl
 import defaults
 import keysyms
 import loading
 import validation
-import ../ipc/command_registry
+import ../ipc/[command_registry, commands]
 import ../core/layout_descriptor_codec
 import ../core/layout_mode_codec
 import ../core/native_layout_codec
@@ -658,28 +658,48 @@ proc parseHotkeyOverlayPosition(name: string): HotkeyOverlayPosition =
   else:
     raise newException(ValueError, "invalid hotkey-overlay position: " & name)
 
-proc modifierValue(name: string): uint32 =
-  case name
-  of "Shift", "shift", "SHIFT":
-    1'u32
-  of "Ctrl", "Control", "ctrl", "control", "CTRL", "CONTROL":
-    4'u32
-  of "Alt", "Mod1", "alt", "mod1", "ALT", "MOD1":
-    8'u32
-  of "Mod3", "mod3", "MOD3":
-    32'u32
-  of "Super", "Logo", "Mod4", "super", "logo", "mod4", "SUPER", "LOGO", "MOD4":
-    64'u32
-  of "Mod5", "mod5", "MOD5":
-    128'u32
-  of "None", "none", "NONE":
-    0'u32
+const KnownModifierNames =
+  ["Shift", "Ctrl", "Control", "Alt", "Mod1", "Mod3", "Super", "Logo", "Mod4", "Mod5"]
+
+proc modifierValue(name: string): Option[uint32] =
+  case name.toLowerAscii()
+  of "shift":
+    some(1'u32)
+  of "ctrl", "control":
+    some(4'u32)
+  of "alt", "mod1":
+    some(8'u32)
+  of "mod3":
+    some(32'u32)
+  of "super", "logo", "mod4":
+    some(64'u32)
+  of "mod5":
+    some(128'u32)
+  of "none":
+    some(0'u32)
   else:
-    0'u32
+    none(uint32)
+
+proc unknownModifierError(name: string): string =
+  result = "unknown modifier \"" & name & "\""
+  case name.toLowerAscii()
+  of "win", "windows", "cmd", "command", "meta", "mod", "hyper":
+    result.add("; did you mean \"Super\"?")
+  else:
+    let suggestion = name.nearestName(KnownModifierNames)
+    if suggestion.len > 0:
+      result.add("; did you mean \"" & suggestion & "\"?")
+
+proc parseModifiersChecked(value: string): tuple[modifiers: uint32, error: string] =
+  for part in value.split("+"):
+    let name = part.strip()
+    let parsed = modifierValue(name)
+    if parsed.isNone:
+      return (result.modifiers, unknownModifierError(name))
+    result.modifiers = result.modifiers or parsed.get()
 
 proc parseModifiers*(value: string): uint32 =
-  for part in value.split("+"):
-    result = result or modifierValue(part.strip())
+  value.parseModifiersChecked().modifiers
 
 proc buttonValue*(name: string): uint32 =
   case name
@@ -778,13 +798,15 @@ proc parseKeySpec*(value: string): KeySpec =
     return KeySpec()
   let rawKey = parts[^1].strip()
   var modifiers = 0'u32
+  var error = ""
   if parts.len > 1:
-    modifiers = parseModifiers(parts[0 .. ^2].join("+"))
+    (modifiers, error) = parseModifiersChecked(parts[0 .. ^2].join("+"))
   let spec = normalizeKeySpec(rawKey, modifiers)
   result = KeySpec(
     key: spec.key,
     modifiers: spec.modifiers,
     keySym: keySymForBinding(spec.key, spec.modifiers),
+    error: error,
   )
 
 proc resolveKeyBindingSyms*(bindings: var seq[KeyBindingConfig]) =
@@ -1113,13 +1135,13 @@ proc validateOutputRuleNode(node: KdlNode, index: int): string =
       return
         outputNodeError(index, "unknown grouped output child \"" & child.name & "\"")
 
-proc validateOutputRuleNodes(doc: KdlDoc): string =
+proc validateOutputRuleNodes(doc: KdlDoc): seq[Problem] =
   var outputIndex = 0
   for node in doc:
     if node.name == "output":
-      result = validateOutputRuleNode(node, outputIndex)
-      if result.len > 0:
-        return
+      let problem = validateOutputRuleNode(node, outputIndex)
+      if problem.len > 0:
+        result.add(problem.at(node))
       inc outputIndex
 
 proc parsePointerOp(value: string): PointerOpKind =
@@ -1307,6 +1329,9 @@ proc keyBindingFromNode(
     return none(KeyBindingConfig)
   let spec = parseKeySpec(node.args[0].kString())
   if spec.key.len == 0:
+    return none(KeyBindingConfig)
+  if spec.error.len > 0:
+    warn "Ignoring invalid key binding", binding = node.args[0].kString(), error = spec.error
     return none(KeyBindingConfig)
   let command = node.args[1].kString()
   var binding = KeyBindingConfig(
@@ -1546,41 +1571,26 @@ proc parseIdleInhibitMode(
   else:
     (false, WindowRuleIdleInhibitMode.IdleInhibitNone)
 
+const FallbackConfigSource = "<builtin fallback>"
+
 proc defaultKeyBindings*(): seq[KeyBindingConfig] =
-  result = @[
-    hotkeyOverlayFallbackBinding(),
-    KeyBindingConfig(key: "q", modifiers: 64'u32, command: "close-window"),
-    KeyBindingConfig(key: "f", modifiers: 64'u32, command: "maximize-window-to-edges"),
-    KeyBindingConfig(key: "f", modifiers: 65'u32, command: "fullscreen-window"),
-    KeyBindingConfig(key: "m", modifiers: 64'u32, command: "maximize-column"),
-    KeyBindingConfig(key: "b", modifiers: 65'u32, command: "minimize"),
-    KeyBindingConfig(key: "b", modifiers: 72'u32, command: "restore-minimized"),
-    KeyBindingConfig(key: "s", modifiers: 64'u32, command: "move-to-scratchpad"),
-    KeyBindingConfig(key: "s", modifiers: 72'u32, command: "toggle-scratchpad"),
-    KeyBindingConfig(key: "s", modifiers: 65'u32, command: "restore-scratchpad"),
-    KeyBindingConfig(
-      key: "r", modifiers: 12'u32, command: "triad-reload", bypassShortcutsInhibit: true
-    ),
-    KeyBindingConfig(key: "t", modifiers: 64'u32, command: "spawn-terminal"),
-    KeyBindingConfig(key: "Tab", modifiers: 64'u32, command: "focus-next"),
-    KeyBindingConfig(key: "Left", modifiers: 8'u32, command: "focus-left"),
-    KeyBindingConfig(key: "Right", modifiers: 8'u32, command: "focus-right"),
-    KeyBindingConfig(key: "Up", modifiers: 8'u32, command: "focus-up"),
-    KeyBindingConfig(key: "Down", modifiers: 8'u32, command: "focus-down"),
-    KeyBindingConfig(key: "n", modifiers: 64'u32, command: "switch-layout"),
-    KeyBindingConfig(key: "1", modifiers: 72'u32, command: "scroller"),
-    KeyBindingConfig(key: "2", modifiers: 72'u32, command: "notion"),
-    KeyBindingConfig(key: "3", modifiers: 72'u32, command: "dwindle"),
-    KeyBindingConfig(key: "4", modifiers: 72'u32, command: "grid"),
-    KeyBindingConfig(key: "5", modifiers: 72'u32, command: "center-tile"),
-    KeyBindingConfig(key: "6", modifiers: 72'u32, command: "spiral"),
-    KeyBindingConfig(key: "7", modifiers: 72'u32, command: "i3"),
-    KeyBindingConfig(key: "n", modifiers: 65'u32, command: "new-workspace"),
-    KeyBindingConfig(key: "1", modifiers: 64'u32, command: "focus-workspace 1"),
-    KeyBindingConfig(key: "2", modifiers: 64'u32, command: "focus-workspace 2"),
-    KeyBindingConfig(key: "3", modifiers: 64'u32, command: "focus-workspace 3"),
-    KeyBindingConfig(key: "4", modifiers: 64'u32, command: "focus-workspace 4"),
-  ]
+  ## The key binds in FallbackConfigContent's bindings block. A config with
+  ## no binds gets exactly what a fresh install writes, from one source.
+  for node in parseKdl(FallbackConfigContent):
+    if node.name != "bindings":
+      continue
+    for child in node.children:
+      if child.name == "bind":
+        let binding = child.keyBindingFromNode()
+        if binding.isSome:
+          result.add(binding.get())
+      elif child.name == "layout" and child.args.len == 1:
+        let scope = canonicalLayoutScope(child.args[0].kString())
+        for scoped in child.children:
+          if scoped.name == "bind":
+            let binding = scoped.keyBindingFromNode(BindingMode.BindNormal, scope)
+            if binding.isSome:
+              result.add(binding.get())
   result.resolveKeyBindingSyms()
   result.resolveKeyBindingCommands()
 
@@ -2193,6 +2203,8 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
                     layout = layoutScope, field = scopedChild.name, error = e.msg
             elif child.name == "pointer-bind" and child.args.len >= 2:
               let spec = parseKeySpec(child.args[0].kString())
+              if spec.error.len > 0:
+                raise newException(ValueError, spec.error)
               let button = buttonValue(spec.key)
               let command = child.args[1].kString()
               if button != 0 and command.len > 0:
@@ -2211,6 +2223,8 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
                 result.pointerBindings.add(binding)
             elif child.name == "axis-bind" and child.args.len >= 2:
               let spec = parseKeySpec(child.args[0].kString())
+              if spec.error.len > 0:
+                raise newException(ValueError, spec.error)
               let direction = axisDirectionValue(spec.key)
               let command = child.args[1].kString()
               if direction != AxisBindingDirection.AxisNone and command.len > 0:
@@ -2228,6 +2242,8 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
                 result.axisBindings.add(binding)
             elif child.name == "gesture-bind" and child.args.len >= 2:
               let spec = parseKeySpec(child.args[0].kString())
+              if spec.error.len > 0:
+                raise newException(ValueError, spec.error)
               let direction = gestureDirectionValue(spec.key)
               let fingers =
                 if child.props.hasKey("fingers"):
@@ -2633,9 +2649,13 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
           except CatchableError as e:
             warn "Ignoring invalid protocol-surfaces field",
               field = child.name, error = e.msg
-  except:
-    let e = getCurrentException()
-    warn "Could not load config, using defaults", path = path, error = e.msg
+  except CatchableError as e:
+    # Every node has its own handler, so reaching here means a parser bug.
+    # Fail the load: carrying on would drop every later node and could leave
+    # no binds, which silently brings back the stock bindings.
+    raise newException(
+      ValueError, "config could not be applied (" & path & "): " & e.msg, e
+    )
 
   result.applyThemeAccent(
     focusedBorderColorSet, frameTabActiveColorSet, frameTabActiveLineColorSet,
@@ -2645,6 +2665,9 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
   if result.keyBindings.len == 0:
     result.keyBindings = defaultKeyBindings()
   else:
+    if path != FallbackConfigSource:
+      info "Config bindings replace the default bindings",
+        path = path, bindings = result.keyBindings.len
     result.keyBindings.ensureHotkeyOverlayFallback()
   if result.recentWindows.enabled:
     result.keyBindings.addRecentWindowBindings(recentWindowBindings)
@@ -2662,26 +2685,239 @@ proc loadConfig*(path: string): Config =
     result = loadConfigNodes(@[], path)
 
 proc loadFallbackConfig*(): Config =
-  loadConfigNodes(parseKdl(FallbackConfigContent), "<builtin fallback>")
+  loadConfigNodes(parseKdl(FallbackConfigContent), FallbackConfigSource)
+
+proc unknownNameMessage(kind, name: string, candidates: openArray[string]): string =
+  result = "unknown " & kind & " \"" & name & "\""
+  let suggestion = name.nearestName(candidates)
+  if suggestion.len > 0:
+    result.add("; did you mean \"" & suggestion & "\"?")
+
+proc bindCommandProblem(command: string): string =
+  ## Empty when `command` would run; otherwise why it wouldn't.
+  if parseTextCommand(command).isSome:
+    return
+  let word = command.strip().splitWhitespace()
+  if word.len == 0:
+    return "empty command"
+  if resolveCommandId(word[0]).isSome:
+    return "invalid arguments for \"" & word[0] & "\": \"" & command & "\""
+  unknownNameMessage("command", word[0], allCommandNames())
+
+type BindSlot = tuple[sym: uint32, key: string, modifiers: uint32, mode, scope: string]
+
+proc bindSlot(spec: KeySpec, node: KdlNode, defaultMode, scope: string): BindSlot =
+  let mode =
+    if node.props.hasKey("mode") and node.props["mode"].kind == KString:
+      node.props["mode"].kString().normalize()
+    else:
+      defaultMode
+  (spec.keySym, spec.key.toLowerAscii(), spec.modifiers, mode, scope)
+
+proc sameSlot(a, b: BindSlot): bool =
+  # Compare resolved keysyms when both have one, so aliases such as
+  # Mod4+Return and Super+Enter collide.
+  let sameKey =
+    if a.sym != 0'u32 and b.sym != 0'u32:
+      a.sym == b.sym
+    else:
+      a.key == b.key
+  sameKey and a.modifiers == b.modifiers and a.mode == b.mode and a.scope == b.scope
+
+proc locationText(span: KdlSpan): string =
+  if span.line > 0:
+    span.file.extractFilename() & ":" & $span.line
+  else:
+    "an earlier line"
+
+proc bindMeaningProblem(
+    node: KdlNode, context: string, seen: var seq[(BindSlot, KdlSpan)],
+    defaultMode = "always", scope = "",
+): Problem =
+  ## What a well-formed bind means: its key, modifiers, command and slot.
+  ## Shape errors are validation.nim's job; nodes with them are skipped here.
+  if node.args.len != 2 or node.args[0].kind != KString or
+      node.args[1].kind != KString:
+    return
+  let text = node.args[0].kString()
+  let command = node.args[1].kString()
+  let label = context & " \"" & text & "\""
+  let spec = parseKeySpec(text)
+  if spec.error.len > 0:
+    return label & ": " & spec.error
+  if spec.key.len == 0:
+    return label & ": missing key name after the last \"+\""
+  case node.name
+  of "bind":
+    if spec.keySym == 0'u32:
+      return label & ": " & unknownNameMessage("key", spec.key, knownKeyNames())
+    let problem = command.bindCommandProblem()
+    if problem.len > 0:
+      return label & ": " & problem
+    let slot = spec.bindSlot(node, defaultMode, scope)
+    for (other, span) in seen:
+      if other.sameSlot(slot):
+        return label & ": key already bound at " & span.locationText()
+    seen.add((slot, node.span))
+  of "pointer-bind":
+    if buttonValue(spec.key) == 0'u32:
+      return label & ": unknown mouse button \"" & spec.key & "\""
+    if parsePointerOp(command) == PointerOpKind.OpNone:
+      let problem = command.bindCommandProblem()
+      if problem.len > 0:
+        return label & ": " & problem
+  of "axis-bind":
+    if axisDirectionValue(spec.key) == AxisBindingDirection.AxisNone:
+      return label & ": unknown scroll direction \"" & spec.key & "\""
+    let problem = command.bindCommandProblem()
+    if problem.len > 0:
+      return label & ": " & problem
+  of "gesture-bind":
+    if gestureDirectionValue(spec.key) == GestureBindingDirection.GestureNone:
+      return label & ": unknown gesture \"" & spec.key & "\""
+    if node.props.hasKey("fingers") and node.props["fingers"].kind in {KInt, KInt8, KInt16, KInt32, KInt64} and
+        node.props["fingers"].kInt() notin 3 .. 4:
+      return label & ".fingers: expected 3 or 4"
+    let problem = command.bindCommandProblem()
+    if problem.len > 0:
+      return label & ": " & problem
+  else:
+    discard
+
+proc knownLayoutScopes(doc: KdlDoc): seq[string] =
+  ## Every layout id a scoped bind can match: what activeLayoutBindingId can
+  ## return for the built-in, native, bundled and declared Janet layouts.
+  for mode in LayoutMode:
+    result.add(layoutModeId(mode))
+  for layout in nativeLayouts():
+    result.add(layout.id.nativeLayoutIdString())
+  for id in BundledAlgorithmicLayoutIds:
+    result.add(id)
+  for id in BundledFrameLayoutIds:
+    result.add(id)
+  for id in BundledBspLayoutIds:
+    result.add(id)
+  for layout in collectJanetLayoutDeclarations(doc):
+    result.add(layout.id.layoutIdString())
+
+proc bindingProblems*(doc: KdlDoc): seq[Problem] =
+  ## Problems in what binds mean, across every bindings block.
+  var seen: seq[(BindSlot, KdlSpan)]
+  let scopes = knownLayoutScopes(doc)
+  for node in doc:
+    if node.name != "bindings":
+      continue
+    for i, child in node.children:
+      let context = "bindings." & child.name & "[" & $i & "]"
+      case child.name
+      of "bind", "pointer-bind", "axis-bind", "gesture-bind":
+        let problem = child.bindMeaningProblem(context, seen)
+        if problem.len > 0:
+          result.add(problem.at(child))
+      of "layout":
+        if child.args.len != 1 or child.args[0].kind != KString:
+          continue
+        let scope = canonicalLayoutScope(child.args[0].kString())
+        if scope notin scopes:
+          var message =
+            context & " \"" & scope & "\": " & unknownNameMessage("layout", scope, scopes)
+          if scope.nearestName(scopes).len == 0:
+            message.add("; declare a Janet layout with janet { layout \"" & scope & "\" }")
+          result.add(message.at(child))
+        for j, scoped in child.children:
+          if scoped.name != "bind":
+            continue
+          let problem = scoped.bindMeaningProblem(
+            context & ".bind[" & $j & "]", seen, "normal", scope
+          )
+          if problem.len > 0:
+            result.add(problem.at(scoped))
+      else:
+        discard
+
+proc toConfigIssue(problem: Problem, path: string): ConfigIssue =
+  ConfigIssue(
+    file: (if problem.span.file.len > 0: problem.span.file else: path),
+    line: problem.span.line,
+    col: problem.span.col,
+    message: problem.message,
+  )
+
+proc formatConfigIssue*(issue: ConfigIssue): string =
+  ## `file:line:col: message`, with the home directory shown as `~`.
+  var file = issue.file
+  let home = getHomeDir()
+  if home.len > 1 and file.startsWith(home):
+    file = "~/" & file[home.len .. ^1]
+  if file.len > 0:
+    result = file
+    if issue.line > 0:
+      result.add(":" & $issue.line & ":" & $issue.col)
+    result.add(": ")
+  result.add(issue.message)
+
+proc failedLoad(issues: seq[ConfigIssue], paths: seq[string]): ConfigLoadResult =
+  var lines: seq[string]
+  for issue in issues:
+    lines.add(issue.formatConfigIssue())
+  ConfigLoadResult(ok: false, issues: issues, configPaths: paths, error: lines.join("\n"))
+
+proc parseErrorIssue(e: ref KdlParserError, path: string): ConfigIssue =
+  let lines = e.msg.strip().splitLines()
+  var message = if lines.len > 0: lines[0] else: "invalid KDL"
+  message.removePrefix("Error: ")
+  for line in lines:
+    if line.contains("=true") or line.contains("=false"):
+      message.add("; KDL 2 booleans are #true and #false")
+      break
+  ConfigIssue(
+    file: (if e.file.len > 0: e.file else: path),
+    line: e.line,
+    col: e.col,
+    message: message,
+    detail: e.msg,
+  )
 
 proc loadConfigStrict*(path: string): ConfigLoadResult =
+  ## Loads `path` and everything it includes, or reports every problem found.
   var document: ConfigDocument
   try:
-    document = loadConfigDocument(path)
+    loadConfigDocumentInto(path, document)
+  except KdlParserError as e:
+    return failedLoad(@[e.parseErrorIssue(path)], document.paths)
+  except ConfigSourceError as e:
+    return failedLoad(
+      @[ConfigIssue(file: e.file, line: e.line, col: e.col, message: e.msg)],
+      document.paths,
+    )
   except CatchableError as e:
-    return ConfigLoadResult(ok: false, error: e.msg)
+    return failedLoad(@[ConfigIssue(file: path, message: e.msg)], document.paths)
 
-  let configError = validateConfigDocument(document.nodes)
-  if configError.len > 0:
-    return ConfigLoadResult(ok: false, error: configError)
+  var issues: seq[ConfigIssue]
+  for problem in validateConfigDocument(document.nodes):
+    issues.add(problem.toConfigIssue(path))
+  for problem in validateOutputRuleNodes(document.nodes):
+    issues.add(problem.toConfigIssue(path))
+  for problem in bindingProblems(document.nodes):
+    issues.add(problem.toConfigIssue(path))
+  if issues.len > 0:
+    # Read top to bottom, files in the order they were included.
+    let files = document.paths
+    issues.sort(
+      proc(a, b: ConfigIssue): int =
+        cmp((files.find(a.file), a.line, a.col), (files.find(b.file), b.line, b.col))
+    )
+    return failedLoad(issues, document.paths)
 
-  let outputError = validateOutputRuleNodes(document.nodes)
-  if outputError.len > 0:
-    return ConfigLoadResult(ok: false, error: outputError)
-
-  let config = loadConfigNodes(document.nodes, path)
+  var config: Config
+  try:
+    config = loadConfigNodes(document.nodes, path)
+  except CatchableError as e:
+    return failedLoad(@[ConfigIssue(file: path, message: e.msg)], document.paths)
   let regexError = config.validateWindowRuleRegexes()
   if regexError.len > 0:
-    return ConfigLoadResult(ok: false, error: regexError)
+    return failedLoad(@[ConfigIssue(file: path, message: regexError)], document.paths)
 
-  result = ConfigLoadResult(ok: true, config: config, configPaths: document.paths)
+  result = ConfigLoadResult(
+    ok: true, config: config, configPaths: document.paths, document: document.nodes
+  )

@@ -691,6 +691,8 @@ proc parseCommandParts*(parts: seq[string]): Option[Msg] =
     some(Msg(kind: MsgKind.CmdHideHotkeyOverlay))
   of CommandId.ToggleHotkeyOverlay:
     some(Msg(kind: MsgKind.CmdToggleHotkeyOverlay))
+  of CommandId.DismissConfigError:
+    some(Msg(kind: MsgKind.CmdDismissConfigError))
   of CommandId.MoveToScratchpad:
     some(Msg(kind: MsgKind.CmdMoveToScratchpad))
   of CommandId.MoveToNamedScratchpad:

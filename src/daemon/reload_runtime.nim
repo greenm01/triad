@@ -1,6 +1,7 @@
 import std/[asyncdispatch, json, options, os, strutils, tables]
 import chronicles
-import ../config/[defaults, parser]
+import ../config/[defaults, loading, parser]
+import ../state/engine
 import ../core/[niri_state, shell_focus, shell_profiles]
 import ../ipc/socket
 import ../systems/runtime_facade
@@ -12,11 +13,41 @@ import
   output_management_runtime, process_runner, render_invalidation, screen_mirror_runtime,
   state, workspace_protocol_runtime
 
-type StartupConfigLoadResult* = object
-  config*: Config
-  configPaths*: seq[string]
-  usedFallback*: bool
-  error*: string
+type
+  StartupConfigSource* {.pure.} = enum
+    User ## The user's config loaded cleanly.
+    LastGood ## The user's config is broken; the cached last good copy runs.
+    Builtin ## Broken and no usable cache; the built-in fallback runs.
+
+  StartupConfigLoadResult* = object
+    config*: Config
+    configPaths*: seq[string]
+    usedFallback*: bool
+    source*: StartupConfigSource
+    issues*: seq[ConfigIssue]
+    error*: string
+
+proc issueLines*(issues: seq[ConfigIssue]): seq[string] =
+  for issue in issues:
+    result.add(issue.formatConfigIssue())
+
+proc rememberLastGoodConfig(daemon: TriadDaemon, loaded: ConfigLoadResult) =
+  if daemon.lastGoodConfigPath.len == 0 or not loaded.ok:
+    return
+  try:
+    saveLastGoodConfig(loaded.document, daemon.configPath, daemon.lastGoodConfigPath)
+  except CatchableError as e:
+    warn "Could not save last good config",
+      path = daemon.lastGoodConfigPath, error = e.msg
+
+proc watchConfigPaths(daemon: var TriadDaemon, paths: seq[string]) =
+  ## Adds `paths` to the watch list, so fixing any file reached — even one
+  ## that failed to load — triggers a reload.
+  if daemon.configWatchPaths.len == 0:
+    daemon.configWatchPaths = @[daemon.configPath]
+  for path in paths:
+    if path notin daemon.configWatchPaths:
+      daemon.configWatchPaths.add(path)
 
 proc setupConfig*(daemon: var TriadDaemon, configPath = "") =
   daemon.configPath =
@@ -33,25 +64,57 @@ proc setupConfig*(daemon: var TriadDaemon, configPath = "") =
     info "Created default config", path = daemon.configPath
 
 proc loadStartupConfig*(daemon: var TriadDaemon): StartupConfigLoadResult =
+  ## The user's config if it loads; otherwise the last good copy; otherwise
+  ## the built-in fallback. The caller must show the issues when it isn't
+  ## the user's config.
   let loaded = loadConfigStrict(daemon.configPath)
   if loaded.ok:
     daemon.configWatchPaths = loaded.configPaths
-    return
-      StartupConfigLoadResult(config: loaded.config, configPaths: loaded.configPaths)
+    daemon.rememberLastGoodConfig(loaded)
+    return StartupConfigLoadResult(
+      config: loaded.config,
+      configPaths: loaded.configPaths,
+      source: StartupConfigSource.User,
+    )
 
-  warn "Initial config strict validation failed; using built-in fallback",
-    path = daemon.configPath, error = loaded.error
-  writeBehaviorEvent(
-    "config_startup_fallback",
-    %*{"path": daemon.configPath, "reason": "load failed", "error": loaded.error},
-  )
-  daemon.configWatchPaths = @[daemon.configPath]
-  StartupConfigLoadResult(
-    config: loadFallbackConfig(),
+  daemon.configWatchPaths = @[]
+  daemon.watchConfigPaths(loaded.configPaths)
+  result = StartupConfigLoadResult(
     configPaths: daemon.configWatchPaths,
     usedFallback: true,
+    issues: loaded.issues,
     error: loaded.error,
   )
+
+  let cached =
+    if daemon.lastGoodConfigPath.len > 0 and fileExists(daemon.lastGoodConfigPath):
+      loadConfigStrict(daemon.lastGoodConfigPath)
+    else:
+      ConfigLoadResult(ok: false)
+  if cached.ok:
+    result.config = cached.config
+    result.source = StartupConfigSource.LastGood
+  else:
+    result.config = loadFallbackConfig()
+    result.source = StartupConfigSource.Builtin
+
+  warn "Config is invalid; using fallback",
+    path = daemon.configPath, fallback = $result.source, error = loaded.error
+  writeBehaviorEvent(
+    "config_startup_fallback",
+    %*{
+      "path": daemon.configPath,
+      "reason": "load failed",
+      "fallback": $result.source,
+      "error": loaded.error,
+    },
+  )
+
+proc startupConfigErrorTitle*(source: StartupConfigSource): string =
+  case source
+  of StartupConfigSource.User: ""
+  of StartupConfigSource.LastGood: "Config error: running your last good config"
+  of StartupConfigSource.Builtin: "Config error: running Triad's built-in defaults"
 
 proc scheduleStartupCommands*(daemon: var TriadDaemon, model: Model) =
   daemon.startupCommandsPending = model.startupCommands.len > 0
@@ -133,8 +196,8 @@ proc configNotificationCommand(
   of ConfigNotificationEvent.ConfigNotifyNone:
     @[]
 
-proc dispatchConfigNotification(
-    daemon: var TriadDaemon, model: Model, event: ConfigNotificationEvent
+proc dispatchConfigNotification*(
+    daemon: var TriadDaemon, model: Model, event: ConfigNotificationEvent, error = ""
 ) =
   let command = model.configNotificationCommand(event)
   if command.len == 0:
@@ -145,7 +208,9 @@ proc dispatchConfigNotification(
   if daemon.configNotificationHook != nil:
     daemon.configNotificationHook(addr daemon, event, command)
   else:
-    daemon.trackChildProcess(spawnConfigNotification(model, event, command), command[0])
+    daemon.trackChildProcess(
+      spawnConfigNotification(model, event, command, error), command[0]
+    )
 
 proc applyConfigReload*(
     daemon: var TriadDaemon, configPath, niriSocketPath: string
@@ -169,8 +234,14 @@ proc applyConfigReload*(
         "before": beforeSnapshot.snapshotBehaviorPayload(),
       },
     )
+    daemon.watchConfigPaths(loaded.configPaths)
+    discard daemon.runtimeState.model.showConfigError(
+      "Config error: kept the running config", loaded.issues.issueLines()
+    )
+    daemon.markRenderDirty("config reload rejected")
     daemon.dispatchConfigNotification(
-      daemon.runtimeState.model, ConfigNotificationEvent.ConfigReloadFailed
+      daemon.runtimeState.model, ConfigNotificationEvent.ConfigReloadFailed,
+      loaded.error,
     )
     return false
   let restore = daemon.writeCurrentLiveRestoreState()
@@ -187,7 +258,8 @@ proc applyConfigReload*(
       },
     )
     daemon.dispatchConfigNotification(
-      daemon.runtimeState.model, ConfigNotificationEvent.ConfigReloadFailed
+      daemon.runtimeState.model, ConfigNotificationEvent.ConfigReloadFailed,
+      restore.error,
     )
     return false
   daemon.liveRestoreCommitPending = true
@@ -212,8 +284,12 @@ proc applyConfigReload*(
         "restored": daemon.readModelSnapshot().snapshotBehaviorPayload(),
       },
     )
+    discard daemon.runtimeState.model.showConfigError(
+      "Config reload rolled back: " & preservationProblem, @[]
+    )
+    daemon.markRenderDirty("config reload rolled back")
     daemon.dispatchConfigNotification(
-      previousModel, ConfigNotificationEvent.ConfigReloadRolledBack
+      previousModel, ConfigNotificationEvent.ConfigReloadRolledBack, preservationProblem
     )
     return false
 
@@ -247,6 +323,8 @@ proc applyConfigReload*(
   daemon.tickCursorVisibility()
   daemon.requestBindingReconfigure("config reload")
   daemon.configWatchPaths = loaded.configPaths
+  daemon.rememberLastGoodConfig(loaded)
+  discard daemon.runtimeState.model.clearConfigError()
   info "Config reloaded", path = configPath
   daemon.dispatchConfigNotification(
     daemon.runtimeState.model, ConfigNotificationEvent.ConfigReloadSucceeded

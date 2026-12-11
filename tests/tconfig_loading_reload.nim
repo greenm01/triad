@@ -630,6 +630,12 @@ window-rule {
     let fallback = loadStrictConfigContent(FallbackConfigContent, "fallback-config")
     check fallback.ok
 
+    for example in walkFiles(getCurrentDir() / "examples" / "config" / "*.kdl"):
+      let loaded = loadConfigStrict(example)
+      if not loaded.ok:
+        echo example, ": ", loaded.error
+      check loaded.ok
+
   test "Startup config load uses built-in fallback after strict validation failure":
     let path =
       getTempDir() / ("triad-startup-invalid-" & $getCurrentProcessId() & ".kdl")
@@ -662,6 +668,38 @@ window-rule {
     check loaded.config.terminal.command != @["custom-terminal"]
 
     removeFile(path)
+
+  test "Startup config load prefers the last good config and watches every file":
+    let dir = getTempDir() / ("triad-startup-last-good-" & $getCurrentProcessId())
+    createDir(dir)
+    let root = dir / "config.kdl"
+    let binds = dir / "binds.kdl"
+    let cache = dir / "state" / "last-good-config.kdl"
+    writeFile(root, "include \"binds.kdl\"\n")
+    writeFile(binds, "bindings {\n  bind \"Super+x\" \"close-window\"\n}\n")
+
+    var daemon = initTriadDaemon()
+    daemon.lastGoodConfigPath = cache
+    daemon.setupConfig(root)
+    let good = daemon.loadStartupConfig()
+    check good.source == StartupConfigSource.User
+    check fileExists(cache)
+    check loadConfigStrict(cache).ok
+
+    writeFile(binds, "bindings {\n  bind \"Win+x\" \"close-window\"\n}\n")
+    let broken = daemon.loadStartupConfig()
+    check broken.source == StartupConfigSource.LastGood
+    check broken.usedFallback
+    check broken.config.commandForBinding("x", Super) == "close-window"
+    check broken.issues.len == 1
+    check broken.issues[0].file == binds
+    check daemon.configWatchPaths.contains(binds)
+    check broken.source.startupConfigErrorTitle().contains("last good")
+
+    removeFile(cache)
+    let builtin = daemon.loadStartupConfig()
+    check builtin.source == StartupConfigSource.Builtin
+    removeDir(dir)
 
   test "Startup config load falls back when required include is missing":
     let dir = getTempDir() / ("triad-startup-missing-include-" & $getCurrentProcessId())
@@ -851,7 +889,7 @@ bindings {
 
     let loaded = loadConfigStrict(root)
     check not loaded.ok
-    check loaded.error ==
+    check loaded.issues[0].message ==
       "unknown top-level config node \"incude\"; did you mean \"include\"?"
 
     removeFile(root)
@@ -870,8 +908,237 @@ bindngs {
     )
 
     check not loaded.ok
-    check loaded.error ==
+    check loaded.issues[0].message ==
       "unknown top-level config node \"bindngs\"; did you mean \"bindings\"?"
+
+  test "Strict config load rejects unknown binding modifiers":
+    let cases = @[
+      ("Win+q", "unknown modifier \"Win\"; did you mean \"Super\"?"),
+      ("Mod+q", "unknown modifier \"Mod\"; did you mean \"Super\"?"),
+      ("Supr+q", "unknown modifier \"Supr\"; did you mean \"Super\"?"),
+      ("Sihft+q", "unknown modifier \"Sihft\"; did you mean \"Shift\"?"),
+      ("Banana+q", "unknown modifier \"Banana\""),
+    ]
+    for (spec, message) in cases:
+      let loaded = loadStrictConfigContent(
+        "bindings {\n  bind \"" & spec & "\" \"close-window\"\n}\n", "unknown-modifier"
+      )
+      check not loaded.ok
+      check loaded.issues[0].message == "bindings.bind[0] \"" & spec & "\": " & message
+
+  test "Strict config load rejects unknown modifiers in scoped and pointer binds":
+    let loaded = loadStrictConfigContent(
+      """
+bindings {
+  layout "i3" {
+    bind "Cmd+e" "split-tree-layout-toggle-split"
+  }
+  pointer-bind "Meta+left" "move"
+}
+""",
+      "unknown-modifier-scoped",
+    )
+    check not loaded.ok
+    check loaded.error.contains("bindings.layout[0].bind[0] \"Cmd+e\"")
+    check loaded.error.contains("bindings.pointer-bind[1] \"Meta+left\"")
+
+  test "Lenient config load drops binds with unknown modifiers":
+    let path =
+      getTempDir() / ("triad-lenient-modifier-" & $getCurrentProcessId() & ".kdl")
+    writeFile(
+      path,
+      """
+bindings {
+  bind "Win+q" "close-window"
+  bind "Super+t" "spawn-terminal"
+}
+""",
+    )
+    let config = loadConfig(path)
+    removeFile(path)
+    check not config.keyBindings.anyIt(it.command == "close-window")
+    check config.keyBindings.anyIt(it.key == "t" and it.modifiers == 64'u32)
+
+  test "Key spec reports unknown modifiers":
+    check parseKeySpec("Super+q").error == ""
+    check parseKeySpec("super+SHIFT+q").error == ""
+    check parseKeySpec("Win+q").error.startsWith("unknown modifier \"Win\"")
+
+  test "Strict config load checks what binds mean":
+    let cases = @[
+      (
+        "bind \"Super+Enterr\" \"close-window\"",
+        "bindings.bind[0] \"Super+Enterr\": unknown key \"Enterr\"; did you mean \"Enter\"?",
+      ),
+      (
+        "bind \"Super+q\" \"close-windw\"",
+        "bindings.bind[0] \"Super+q\": unknown command \"close-windw\"; did you mean \"close-window\"?",
+      ),
+      (
+        "bind \"Super+1\" \"focus-workspace two\"",
+        "bindings.bind[0] \"Super+1\": invalid arguments for \"focus-workspace\": \"focus-workspace two\"",
+      ),
+      (
+        "bind \"Super+q\" \"close-window\" mode=\"overveiw\"",
+        "bindings.bind[0].mode: unknown mode \"overveiw\"; did you mean \"overview\"?",
+      ),
+      (
+        "bind \"Super+q\" \"close-window\" on-release=\"yes\"",
+        "bindings.bind[0].on-release: expected #true or #false",
+      ),
+      (
+        "bind \"Super+\" \"close-window\"",
+        "bindings.bind[0] \"Super+\": missing key name after the last \"+\"",
+      ),
+      (
+        "pointer-bind \"Super+lft\" \"move\"",
+        "bindings.pointer-bind[0] \"Super+lft\": unknown mouse button \"lft\"",
+      ),
+    ]
+    for (line, message) in cases:
+      let loaded =
+        loadStrictConfigContent("bindings {\n  " & line & "\n}\n", "bind-meaning")
+      check not loaded.ok
+      check loaded.issues.len == 1
+      if loaded.issues.len == 1:
+        check loaded.issues[0].message == message
+        check loaded.issues[0].line == 2
+        check loaded.issues[0].col == 3
+
+  test "Strict config load checks bind layout scopes":
+    let typo = loadStrictConfigContent(
+      """
+bindings {
+  layout "scroler" {
+    bind "Super+e" "close-window"
+  }
+}
+""",
+      "layout-scope-typo",
+    )
+    check not typo.ok
+    check typo.issues.len == 1
+    check typo.issues[0].line == 2
+    check typo.issues[0].message ==
+      "bindings.layout[0] \"scroler\": unknown layout \"scroler\"; did you mean \"scroller\"?"
+
+    let undeclared = loadStrictConfigContent(
+      "bindings {\n  layout \"mything\" {\n    bind \"Super+e\" \"close-window\"\n  }\n}\n",
+      "layout-scope-undeclared",
+    )
+    check not undeclared.ok
+    check undeclared.issues[0].message.endsWith(
+      "declare a Janet layout with janet { layout \"mything\" }"
+    )
+
+    let accepted = loadStrictConfigContent(
+      """
+janet {
+  layout "mything"
+}
+bindings {
+  layout "mything" { bind "Super+e" "close-window"; }
+  layout "scroller" { bind "Super+e" "close-window"; }
+  layout "i3" { bind "Super+e" "close-window"; }
+  layout "split-tree" { bind "Super+w" "close-window"; }
+  layout "notion" { bind "Super+e" "close-window"; }
+  layout "dwindle" { bind "Super+e" "close-window"; }
+  layout "tile" { bind "Super+e" "close-window"; }
+}
+""",
+      "layout-scope-known",
+    )
+    if not accepted.ok:
+      echo accepted.error
+    check accepted.ok
+
+  test "Strict config load accepts xkb key names":
+    let loaded = loadStrictConfigContent(
+      """
+bindings {
+  bind "Super+F1" "toggle-hotkey-overlay"
+  bind "XF86AudioPlay" "spawn playerctl play-pause"
+  bind "Super+KP_Enter" "spawn-terminal"
+}
+""",
+      "xkb-key-names",
+    )
+    check loaded.ok
+    check loaded.config.keyBindings.anyIt(it.key == "F1" and it.keySym == 0xffbe'u32)
+
+  test "Strict config load reports every problem with its line":
+    let loaded = loadStrictConfigContent(
+      """
+bindings {
+  bind "Win+q" "close-window"
+  bind "Super+t" "spawn-terminal"
+  bind "Super+Enterr" "spawn-terminal"
+}
+lyout {
+  gaps 8
+}
+""",
+      "many-problems",
+    )
+    check not loaded.ok
+    check loaded.issues.len == 3
+    check loaded.issues.mapIt(it.line) == @[2, 4, 6]
+    check loaded.error.splitLines().len == 3
+    check loaded.error.splitLines()[0].contains(".kdl:2:3: bindings.bind[0]")
+
+  test "Strict config load rejects duplicate binds, aliases included":
+    let loaded = loadStrictConfigContent(
+      """
+bindings {
+  bind "Super+Return" "spawn-terminal"
+  bind "Mod4+Enter" "close-window"
+  bind "Super+Return" "close-window" mode="overview"
+}
+""",
+      "duplicate-binds",
+    )
+    check not loaded.ok
+    check loaded.issues.len == 1
+    check loaded.issues[0].line == 3
+    check loaded.issues[0].message.contains("key already bound at ")
+    check loaded.issues[0].message.endsWith(".kdl:2")
+
+  test "Strict config load points misplaced and split binds home":
+    let topLevel =
+      loadStrictConfigContent("bind \"Super+q\" \"close-window\"\n", "top-level-bind")
+    check not topLevel.ok
+    check topLevel.issues[0].message.contains("move it inside a bindings { } block")
+
+    let split = loadStrictConfigContent(
+      "bindings {\n  bind Super+1 focus-workspace 1\n}\n", "split-bind"
+    )
+    check not split.ok
+    check split.issues[0].message.contains("quote the command")
+
+  test "Strict config load names the included file for its errors":
+    let dir = getTempDir() / ("triad-config-include-error-" & $getCurrentProcessId())
+    createDir(dir)
+    let mainPath = dir / "config.kdl"
+    let bindsPath = dir / "binds.kdl"
+    writeFile(mainPath, "include \"binds.kdl\"\ninclude \"missing.kdl\"\n")
+    writeFile(bindsPath, "bindings {\n  bind \"Super+q\" \"close-window\"\n}\n")
+    let missing = loadConfigStrict(mainPath)
+    check not missing.ok
+    check missing.issues[0].file == mainPath
+    check missing.issues[0].line == 2
+    check missing.configPaths.contains(bindsPath)
+
+    writeFile(mainPath, "include \"binds.kdl\"\n")
+    writeFile(
+      bindsPath, "bindings {\n  bind \"Super+q\" \"close-window\" on-release=true\n}\n"
+    )
+    let broken = loadConfigStrict(mainPath)
+    check not broken.ok
+    check broken.issues[0].file == bindsPath
+    check broken.issues[0].line == 2
+    check broken.issues[0].detail.contains("binds.kdl:2:")
+    check broken.issues[0].message.endsWith("; KDL 2 booleans are #true and #false")
+    removeDir(dir)
 
   test "Strict config load omits distant top-level config suggestions":
     let loaded = loadStrictConfigContent(
@@ -883,7 +1150,7 @@ totally-custom {
     )
 
     check not loaded.ok
-    check loaded.error == "unknown top-level config node \"totally-custom\""
+    check loaded.issues[0].message == "unknown top-level config node \"totally-custom\""
 
   test "Strict config load rejects malformed fields inside known blocks":
     let cases = @[
@@ -986,7 +1253,7 @@ config-notification {
     for testCase in cases:
       let loaded = loadStrictConfigContent(testCase.content, testCase.name)
       check not loaded.ok
-      check loaded.error == testCase.needle
+      check loaded.issues[0].message == testCase.needle
 
   test "Optional missing config include is accepted":
     let dir = getTempDir() / ("triad-config-optional-include-" & $getCurrentProcessId())

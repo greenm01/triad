@@ -147,6 +147,8 @@ layout-switch-toast {
 //     SSH_AUTH_SOCK #null
 // }
 
+// Your binds replace Triad's defaults, so keep every bind you want here.
+// Run `triad validate-config` after editing; a broken config is never applied.
 bindings {
     bind "Ctrl+Alt+Delete" "exit-session" allow-inhibiting=#false hotkey-overlay-title="Exit Triad"
     bind "Super+?" "toggle-hotkey-overlay" allow-inhibiting=#false hotkey-overlay-title="Show Important Hotkeys"

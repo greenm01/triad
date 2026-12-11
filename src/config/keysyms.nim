@@ -14,6 +14,7 @@ type
     key*: string
     modifiers*: uint32
     keySym*: uint32
+    error*: string  ## Non-empty when the spec names something Triad can't bind.
 
   KeySpelling = tuple[text: string, key: KeyName, canonical: bool]
 
@@ -158,10 +159,33 @@ proc keySymForBinding*(key: KeyName, modifiers: uint32 = 0): uint32 =
   else:
     KeySyms[key]
 
+const XkbKeysymCaseInsensitive = 1.cint
+
+proc xkbKeysymFromName(
+  name: cstring, flags: cint
+): uint32 {.importc: "xkb_keysym_from_name", dynlib: "libxkbcommon.so.0".}
+
 proc keySymForBinding*(key: string, modifiers: uint32 = 0): uint32 =
+  ## Triad's own spellings first (Enter, Slash, ...), then any xkb keysym
+  ## name, so F1, KP_Enter and XF86AudioPlay all bind. 0 means unknown.
   if key.len == 1:
     return uint32(ord(key[0].toLowerAscii()))
   let index = spellingIndex(key)
-  if index < 0:
+  if index >= 0:
+    return keySymForBinding(KeySpellings[index].key, modifiers)
+  if key.len == 0:
     return 0'u32
-  keySymForBinding(KeySpellings[index].key, modifiers)
+  xkbKeysymFromName(key.cstring, XkbKeysymCaseInsensitive)
+
+proc knownKeyNames*(): seq[string] =
+  ## Key names worth suggesting for a typo.
+  for spelling in KeySpellings:
+    if spelling.text.len > 1:
+      result.add(spelling.text.capitalizeAscii())
+  for i in 1 .. 24:
+    result.add("F" & $i)
+  for name in [
+    "Insert", "Menu", "Pause", "Scroll_Lock", "Caps_Lock", "KP_Enter", "KP_Add",
+    "KP_Subtract", "XF86AudioPlay", "XF86AudioNext", "XF86AudioPrev",
+  ]:
+    result.add(name)

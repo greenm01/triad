@@ -6,6 +6,7 @@ import
   ../src/core/[effects, layout_selection_codec, msg, native_layout_codec, restore_state]
 import ../src/daemon/hotkey_overlay_render
 import ../src/daemon/runtime_events
+import ../src/daemon/config_error_render
 import ../src/daemon/exit_session_dialog_render
 import ../src/daemon/frame_tab_bar_render
 import ../src/daemon/layout_switch_toast_render
@@ -611,6 +612,23 @@ suite "Runtime state primitives":
     check placement.y == screen.y + (screen.h - rendered.height) div 2
     check pixelAt(rendered, 0, 0) == 0xffff3b30'u32
     check pixelAt(rendered, rendered.width - 1, 0) == 0xffff3b30'u32
+
+  test "config-error banner sits at the top and caps its issue list":
+    let screen = Rect(x: 10, y: 20, w: 800, h: 600)
+    var issues: seq[string]
+    for i in 1 .. 8:
+      issues.add("~/.config/triad/config.kdl:" & $i & ":3: bad bind " & $i)
+    let rendered = renderConfigErrorBuffer(screen, "Config error: kept the running config", issues)
+    let placement = configErrorPlacement(screen, rendered.width, rendered.height)
+
+    check rendered.width >= 420
+    check rendered.width <= screen.w - 96
+    check placement.x == screen.x + (screen.w - rendered.width) div 2
+    check placement.y == screen.y + 24
+    check pixelAt(rendered, 0, 0) == 0xffff3b30'u32
+    check issues.bannerBodyLines().len == MaxBannerIssues + 2
+    check issues.bannerBodyLines()[MaxBannerIssues] == "+3 more"
+    check renderConfigErrorBuffer(screen, "x", issues[0 .. 0]).height < rendered.height
 
   test "layout switch toast renderer is compact and uses configured ring":
     let screen = Rect(x: 10, y: 20, w: 800, h: 600)

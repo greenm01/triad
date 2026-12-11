@@ -715,6 +715,8 @@ proc applyCommand*(
     result.dirty = model.setHotkeyOverlayOpen(false)
   of MsgKind.CmdToggleHotkeyOverlay:
     result.dirty = model.setHotkeyOverlayOpen(not model.hotkeyOverlayOpen)
+  of MsgKind.CmdDismissConfigError:
+    result.dirty = model.clearConfigError()
   of MsgKind.CmdScreenshot:
     result.effects.add(
       Effect(

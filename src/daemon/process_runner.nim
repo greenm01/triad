@@ -90,17 +90,29 @@ proc spawnWindowMenu*(
     warn "Failed to spawn window menu",
       cmd = command[0], windowId = windowId, error = e.msg
 
+proc configNotificationEventName(event: ConfigNotificationEvent): string =
+  case event
+  of ConfigNotificationEvent.ConfigReloadSucceeded: "reload-succeeded"
+  of ConfigNotificationEvent.ConfigReloadFailed: "reload-failed"
+  of ConfigNotificationEvent.ConfigReloadRolledBack: "reload-rolled-back"
+  of ConfigNotificationEvent.ConfigNotifyNone: ""
+
 proc spawnConfigNotification*(
-    model: Model, event: ConfigNotificationEvent, command: seq[string]
+    model: Model, event: ConfigNotificationEvent, command: seq[string], error = ""
 ): Process =
+  ## Runs a config-notification command with TRIAD_CONFIG_EVENT and
+  ## TRIAD_CONFIG_ERROR set, so it can show what went wrong.
   if command.len == 0:
     return
 
   try:
+    let env = model.configuredProcessEnv()
+    env["TRIAD_CONFIG_EVENT"] = event.configNotificationEventName()
+    env["TRIAD_CONFIG_ERROR"] = error
     let p = startProcess(
       command[0],
       args = command.commandArgs(),
-      env = model.configuredProcessEnv(),
+      env = env,
       options = DetachedProcessOptions,
     )
     info "Spawned config notification",

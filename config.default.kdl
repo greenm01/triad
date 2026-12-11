@@ -231,6 +231,8 @@ recent-windows {
 //     stopped "triad-capture-hook"
 // }
 
+// Your binds replace Triad's defaults, so keep every bind you want here.
+// Run `triad validate-config` after editing; a broken config is never applied.
 bindings {
     mirror-hjkl-arrows #true
 

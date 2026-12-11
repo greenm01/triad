@@ -131,6 +131,25 @@ proc setExitSessionConfirmOpen*(model: var Model, open: bool): bool =
   model.exitSessionConfirmOpen = open
   true
 
+proc showConfigError*(model: var Model, title: string, issues: seq[string]): bool =
+  ## Opens the config-error banner. It stays until the next good config load
+  ## or `dismiss-config-error`.
+  if model.configErrorOpen and model.configErrorTitle == title and
+      model.configErrorIssues == issues:
+    return false
+  model.configErrorOpen = true
+  model.configErrorTitle = title
+  model.configErrorIssues = issues
+  true
+
+proc clearConfigError*(model: var Model): bool =
+  if not model.configErrorOpen:
+    return false
+  model.configErrorOpen = false
+  model.configErrorTitle = ""
+  model.configErrorIssues = @[]
+  true
+
 proc shouldShowHotkeyOverlayAtStartup*(model: Model): bool =
   not model.hotkeyOverlay.skipAtStartup and not model.hotkeyOverlayShownOnce
 

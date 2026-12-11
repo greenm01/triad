@@ -1721,6 +1721,77 @@ config-notification {
     if fileExists(restorePath):
       removeFile(restorePath)
 
+  test "triad-reload refuses to restart on an invalid config":
+    let base = getTempDir() / "triad-reload-refuse-" & $getCurrentProcessId()
+    let configPath = base & ".kdl"
+    let restorePath = base & ".json"
+    writeFile(configPath, "bindings {\n  bind \"Win+q\" \"close-window\"\n}\n")
+
+    var daemon = initTriadDaemon()
+    daemon.configPath = configPath
+    daemon.pendingLiveRestorePath = restorePath
+    daemon.configNotificationHook = recordConfigNotification
+    daemon.runtimeState = initRuntimeStateFromConfig(
+      Config(
+        configNotification:
+          ConfigNotificationConfig(reloadFailed: @["notify-send", "failed"])
+      )
+    )
+
+    observedConfigNotificationEvent = ConfigNotificationEvent.ConfigNotifyNone
+    daemon.executeEffect(Effect(kind: EffectKind.EffTriadReload))
+    check observedConfigNotificationEvent == ConfigNotificationEvent.ConfigReloadFailed
+    check not fileExists(restorePath)
+    check daemon.runtimeState.model.configErrorOpen
+    check daemon.runtimeState.model.configErrorTitle ==
+      "Config error: Triad reload refused"
+    check daemon.runtimeState.model.configErrorIssues.len == 1
+    check daemon.runtimeState.model.configErrorIssues[0].contains(
+      "unknown modifier \"Win\""
+    )
+
+    if fileExists(configPath):
+      removeFile(configPath)
+    if fileExists(restorePath):
+      removeFile(restorePath)
+
+  test "config reload banner opens on rejection and clears on the next good load":
+    let base = getTempDir() / "triad-config-banner-" & $getCurrentProcessId()
+    let configPath = base & ".kdl"
+    let restorePath = base & ".json"
+    let cachePath = base & "-last-good.kdl"
+    var daemon = initTriadDaemon()
+    daemon.pendingLiveRestorePath = restorePath
+    daemon.lastGoodConfigPath = cachePath
+    daemon.configNotificationHook = recordConfigNotification
+    daemon.runtimeState = initRuntimeStateFromConfig(Config())
+
+    writeFile(configPath, "bindings {\n  bind \"Super+x\" \"close-windw\"\n}\n")
+    check not daemon.applyConfigReload(configPath, "")
+    check daemon.runtimeState.model.configErrorOpen
+    check daemon.runtimeState.model.configErrorTitle ==
+      "Config error: kept the running config"
+    check daemon.runtimeState.model.configErrorIssues[0].contains(
+      "did you mean \"close-window\"?"
+    )
+    check not daemon.runtimeState.model.keyBindings.anyIt(it.command == "close-windw")
+    check not fileExists(cachePath)
+
+    discard
+      daemon.runtimeState.applyRuntimeUpdate(Msg(kind: MsgKind.CmdDismissConfigError))
+    check not daemon.runtimeState.model.configErrorOpen
+
+    check not daemon.applyConfigReload(configPath, "")
+    check daemon.runtimeState.model.configErrorOpen
+    writeFile(configPath, "bindings {\n  bind \"Super+x\" \"close-window\"\n}\n")
+    check daemon.applyConfigReload(configPath, "")
+    check not daemon.runtimeState.model.configErrorOpen
+    check fileExists(cachePath)
+
+    for path in [configPath, restorePath, cachePath]:
+      if fileExists(path):
+        removeFile(path)
+
   test "Niri overview fallback keys preserve user overview bindings":
     var model = initRuntimeStateFromConfig(Config()).model
     model.keyBindings = @[

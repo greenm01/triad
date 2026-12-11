@@ -14,16 +14,51 @@ triad -c /path/to/my-config.kdl
 ```
 
 ### Validation
-Check your syntax without launching the daemon:
+Check your config without launching the daemon:
 
 ```sh
 triad validate-config
 ```
 
-Validation catches malformed includes, unknown blocks, invalid regexes, and script errors.
+It lists every problem with its file, line and column, and suggests a fix
+where it can:
+
+```
+~/.config/triad/config.kdl:42:5: bindings.bind[12] "Super+Enterr": unknown key "Enterr"; did you mean "Enter"?
+```
+
+Validation checks what each bind means, not just its shape: unknown keys,
+modifiers, commands, command arguments, modes and layout scopes are errors, and
+so is a key bound twice. A `layout "name" { }` scope must name a built-in
+layout or a Janet layout declared with `janet { layout "name" }`. It also catches malformed includes, unknown blocks, invalid
+regexes and script errors.
 
 ### Hot Reloading
-Triad watches your configuration and reloads instantly when you save.
+Triad watches your config, and every file it includes, and reloads when you
+save. A config with any error is never half-applied:
+
+- **On reload**, Triad keeps running the config it has.
+- **At login**, Triad runs the last config that loaded cleanly, kept in
+  `$XDG_STATE_HOME/triad/last-good-config.kdl`. With no such copy it runs its
+  built-in defaults.
+- **`triad-reload`** (Ctrl+Alt+r) refuses to restart while the config is
+  broken.
+
+Each case shows a red banner at the top of the screen naming the problems. It
+stays until a good config loads; `dismiss-config-error` hides it sooner.
+
+### Config Notifications
+Run a command when a reload succeeds, fails or is rolled back:
+
+```kdl
+config-notification {
+    reload-failed "sh" "-c" "notify-send 'Triad config' \"$TRIAD_CONFIG_ERROR\""
+}
+```
+
+The command gets `TRIAD_CONFIG_EVENT` (`reload-succeeded`, `reload-failed` or
+`reload-rolled-back`) and `TRIAD_CONFIG_ERROR`, the problems found. A broken
+config at login fires `reload-failed`.
 
 ### Modular Configuration
 Split your configuration into multiple files:
@@ -258,6 +293,11 @@ windows that draw their own cursor keep its normal size. See
 ## Bindings
 Triad supports keyboard, pointer, wheel, and gesture bindings.
 
+Your binds replace the defaults; they don't add to them. Once your config has
+one `bind`, it has only the binds you write, plus `Super+?` for the hotkey
+overlay unless you bind that command yourself. Start from the `bindings` block
+in `config.default.kdl` to keep the defaults you want.
+
 ```kdl
 bindings {
   bind "Super+Return" "spawn kitty"
@@ -268,9 +308,10 @@ bindings {
 }
 ```
 
-The `bind` directive also accepts these XF86 key names, with or without modifiers:
-`XF86AudioRaiseVolume`, `XF86AudioLowerVolume`, `XF86AudioMute`,
-`XF86MonBrightnessUp`, `XF86MonBrightnessDown`, `XF86Display`, and `XF86PowerOff`.
+Keys take any xkb keysym name, with or without modifiers: `F1`, `KP_Enter`,
+`XF86AudioPlay`, `XF86MonBrightnessUp` and so on. Modifiers are `Super` (or
+`Logo`, `Mod4`), `Ctrl`, `Alt` (or `Mod1`), `Shift`, `Mod3` and `Mod5`; any
+other name, such as `Win` or `Cmd`, is an error.
 
 Bindings work under every keyboard layout. If you use `us,ru` and switch to
 Russian, `Super+q` still fires: when the active layout can't type a binding's
