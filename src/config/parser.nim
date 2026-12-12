@@ -1,4 +1,4 @@
-import std/[algorithm, options, os, strutils]
+import std/[algorithm, options, os, sequtils, strutils]
 import regex
 import chronicles, kdl
 import defaults
@@ -658,6 +658,8 @@ proc parseHotkeyOverlayPosition(name: string): HotkeyOverlayPosition =
   else:
     raise newException(ValueError, "invalid hotkey-overlay position: " & name)
 
+const DefaultKeySequenceTimeoutMs* = 2000
+
 const KnownModifierNames =
   ["Shift", "Ctrl", "Control", "Alt", "Mod1", "Mod3", "Super", "Logo", "Mod4", "Mod5"]
 
@@ -808,6 +810,42 @@ proc parseKeySpec*(value: string): KeySpec =
     keySym: keySymForBinding(spec.key, spec.modifiers),
     error: error,
   )
+
+proc splitKeySequence*(value: string): seq[string] =
+  ## Splits "Super+s,w" into chords. A comma separates chords only after a
+  ## key; otherwise it is the comma key, so "Super+," and "Super+,,w" work.
+  ## A trailing separator leaves an empty last chord for the caller to reject.
+  var current = ""
+  for ch in value:
+    if ch == ',':
+      let key = current.split("+")[^1].strip()
+      if key.len > 0:
+        result.add(current.strip())
+        current = ""
+        continue
+    current.add(ch)
+  if result.len > 0 or current.len > 0:
+    result.add(current.strip())
+
+proc isKeySequence*(value: string): bool =
+  value.splitKeySequence().len > 1
+
+proc parseKeySequence*(value: string): seq[KeySpec] =
+  ## One KeySpec per chord. An empty chord comes back with an error.
+  let chords = value.splitKeySequence()
+  for i, chord in chords:
+    if chord.len == 0:
+      result.add(
+        KeySpec(
+          error:
+            "empty key after \",\"; to bind the comma key, write \"Comma\""
+        )
+      )
+    else:
+      result.add(parseKeySpec(chord))
+
+func toKeyStep*(spec: KeySpec): KeyStep =
+  KeyStep(key: spec.key, keySym: spec.keySym, modifiers: spec.modifiers)
 
 proc resolveKeyBindingSyms*(bindings: var seq[KeyBindingConfig]) =
   for i in 0 ..< bindings.len:
@@ -1212,6 +1250,8 @@ proc hasPhysicalKeySlot(
 proc mirrorHjklArrowBindings(bindings: var seq[KeyBindingConfig]) =
   let source = bindings
   for binding in source:
+    if binding.prefix.len > 0:
+      continue
     let arrow = binding.key.mirroredArrowKey()
     if arrow.len == 0:
       continue
@@ -1327,17 +1367,23 @@ proc keyBindingFromNode(
 ): Option[KeyBindingConfig] =
   if node.args.len < 2:
     return none(KeyBindingConfig)
-  let spec = parseKeySpec(node.args[0].kString())
-  if spec.key.len == 0:
+  let chords = parseKeySequence(node.args[0].kString())
+  if chords.len == 0:
     return none(KeyBindingConfig)
-  if spec.error.len > 0:
-    warn "Ignoring invalid key binding", binding = node.args[0].kString(), error = spec.error
-    return none(KeyBindingConfig)
+  for chord in chords:
+    if chord.error.len > 0:
+      warn "Ignoring invalid key binding",
+        binding = node.args[0].kString(), error = chord.error
+      return none(KeyBindingConfig)
+    if chord.key.len == 0:
+      return none(KeyBindingConfig)
+  let spec = chords[^1]
   let command = node.args[1].kString()
   var binding = KeyBindingConfig(
     key: spec.key,
     keySym: spec.keySym,
     modifiers: spec.modifiers,
+    prefix: chords[0 ..^ 2].mapIt(it.toKeyStep()),
     command: command,
     commandId: resolveCommandLine(command),
     mode: defaultMode,
@@ -1692,6 +1738,7 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
   result.hotkeyOverlay.skipAtStartup = true
   result.hotkeyOverlay.position = HotkeyOverlayPosition.Top
   result.hotkeyOverlay.columns = 2
+  result.keySequence = KeySequenceConfig(timeoutMs: DefaultKeySequenceTimeoutMs, hint: true)
   result.screenshot.directory = DefaultScreenshotDirectory
   result.screenshot.filenamePrefix = DefaultScreenshotFilenamePrefix
   result.screenshot.captureCommand = DefaultScreenshotCaptureCommand
@@ -2591,6 +2638,16 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
           except CatchableError as e:
             warn "Ignoring invalid hotkey-overlay field",
               field = child.name, error = e.msg
+      elif node.name == "key-sequence":
+        for child in node.children:
+          try:
+            if child.name == "timeout-ms" and child.args.len > 0:
+              result.keySequence.timeoutMs =
+                int(clamp32(int32(child.args[0].kInt()), 0, 60_000))
+            elif child.name == "hint":
+              result.keySequence.hint = child.args.len == 0 or child.args[0].kBool()
+          except CatchableError as e:
+            warn "Ignoring invalid key-sequence field", field = child.name, error = e.msg
       elif node.name == "config-notification":
         for child in node.children:
           try:
@@ -2704,17 +2761,24 @@ proc bindCommandProblem(command: string): string =
     return "invalid arguments for \"" & word[0] & "\": \"" & command & "\""
   unknownNameMessage("command", word[0], allCommandNames())
 
-type BindSlot = tuple[sym: uint32, key: string, modifiers: uint32, mode, scope: string]
+type
+  BindChord = tuple[sym: uint32, key: string, modifiers: uint32]
+  BindSlot = tuple[text: string, chords: seq[BindChord], mode, scope: string]
 
-proc bindSlot(spec: KeySpec, node: KdlNode, defaultMode, scope: string): BindSlot =
+proc bindSlot(
+    text: string, specs: seq[KeySpec], node: KdlNode, defaultMode, scope: string
+): BindSlot =
   let mode =
     if node.props.hasKey("mode") and node.props["mode"].kind == KString:
       node.props["mode"].kString().normalize()
     else:
       defaultMode
-  (spec.keySym, spec.key.toLowerAscii(), spec.modifiers, mode, scope)
+  var chords: seq[BindChord]
+  for spec in specs:
+    chords.add((spec.keySym, spec.key.toLowerAscii(), spec.modifiers))
+  (text, chords, mode, scope)
 
-proc sameSlot(a, b: BindSlot): bool =
+proc sameChord(a, b: BindChord): bool =
   # Compare resolved keysyms when both have one, so aliases such as
   # Mod4+Return and Super+Enter collide.
   let sameKey =
@@ -2722,7 +2786,17 @@ proc sameSlot(a, b: BindSlot): bool =
       a.sym == b.sym
     else:
       a.key == b.key
-  sameKey and a.modifiers == b.modifiers and a.mode == b.mode and a.scope == b.scope
+  sameKey and a.modifiers == b.modifiers
+
+proc sharedChords(a, b: BindSlot): bool =
+  ## True when the shorter slot's chords open the longer one, so the two
+  ## binds compete for the same keypress.
+  if a.mode != b.mode or a.scope != b.scope:
+    return false
+  for i in 0 ..< min(a.chords.len, b.chords.len):
+    if not a.chords[i].sameChord(b.chords[i]):
+      return false
+  true
 
 proc locationText(span: KdlSpan): string =
   if span.line > 0:
@@ -2742,23 +2816,42 @@ proc bindMeaningProblem(
   let text = node.args[0].kString()
   let command = node.args[1].kString()
   let label = context & " \"" & text & "\""
+  if node.name == "bind":
+    let specs = parseKeySequence(text)
+    for i, spec in specs:
+      let where =
+        if specs.len > 1:
+          label & ": key " & $(i + 1)
+        else:
+          label
+      if spec.error.len > 0:
+        return where & ": " & spec.error
+      if spec.key.len == 0:
+        return where & ": missing key name after the last \"+\""
+      if spec.keySym == 0'u32:
+        return where & ": " & unknownNameMessage("key", spec.key, knownKeyNames())
+    let problem = command.bindCommandProblem()
+    if problem.len > 0:
+      return label & ": " & problem
+    let slot = text.bindSlot(specs, node, defaultMode, scope)
+    for (other, span) in seen:
+      if not other.sharedChords(slot):
+        continue
+      if other.chords.len == slot.chords.len:
+        return label & ": key already bound at " & span.locationText()
+      if other.chords.len < slot.chords.len:
+        return label & ": \"" & other.text & "\" is bound at " & span.locationText() &
+          ", so it can't also start a key sequence"
+      return label & ": this key starts the sequence \"" & other.text & "\" at " &
+        span.locationText() & ", so it can't also be bound on its own"
+    seen.add((slot, node.span))
+    return
   let spec = parseKeySpec(text)
   if spec.error.len > 0:
     return label & ": " & spec.error
   if spec.key.len == 0:
     return label & ": missing key name after the last \"+\""
   case node.name
-  of "bind":
-    if spec.keySym == 0'u32:
-      return label & ": " & unknownNameMessage("key", spec.key, knownKeyNames())
-    let problem = command.bindCommandProblem()
-    if problem.len > 0:
-      return label & ": " & problem
-    let slot = spec.bindSlot(node, defaultMode, scope)
-    for (other, span) in seen:
-      if other.sameSlot(slot):
-        return label & ": key already bound at " & span.locationText()
-    seen.add((slot, node.span))
   of "pointer-bind":
     if buttonValue(spec.key) == 0'u32:
       return label & ": unknown mouse button \"" & spec.key & "\""

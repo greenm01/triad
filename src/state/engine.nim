@@ -7,7 +7,7 @@ import ../entities/ops
 import ../types/[core, model, shell_snapshot]
 from ../types/runtime_values import
   JanetLayoutConfig, JanetLayoutId, LayoutMode, LayoutSelection, NativeLayoutConfig,
-  NativeLayoutId
+  NativeLayoutId, KeyStep
 
 export defaults
 export iterators
@@ -125,10 +125,23 @@ proc setHotkeyOverlayOpen*(model: var Model, open: bool): bool =
     model.hotkeyOverlayShownOnce = true
   true
 
+proc advanceKeySequence*(model: var Model, step: KeyStep): bool =
+  ## Records one more chord of a key sequence.
+  model.keySequence.add(step)
+  true
+
+proc cancelKeySequence*(model: var Model): bool =
+  if model.keySequence.len == 0:
+    return false
+  model.keySequence = @[]
+  true
+
 proc setExitSessionConfirmOpen*(model: var Model, open: bool): bool =
   if model.exitSessionConfirmOpen == open:
     return false
   model.exitSessionConfirmOpen = open
+  if open:
+    discard model.cancelKeySequence()
   true
 
 proc showConfigError*(model: var Model, title: string, issues: seq[string]): bool =

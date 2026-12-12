@@ -717,6 +717,10 @@ proc applyCommand*(
     result.dirty = model.setHotkeyOverlayOpen(not model.hotkeyOverlayOpen)
   of MsgKind.CmdDismissConfigError:
     result.dirty = model.clearConfigError()
+  of MsgKind.CmdKeySequenceAdvance:
+    result.dirty = model.advanceKeySequence(msg.keySequenceStep)
+  of MsgKind.CmdKeySequenceCancel:
+    result.dirty = model.cancelKeySequence()
   of MsgKind.CmdScreenshot:
     result.effects.add(
       Effect(

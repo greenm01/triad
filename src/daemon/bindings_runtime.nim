@@ -457,6 +457,10 @@ proc enqueueXkbBindingCommand(daemon: var TriadDaemon, id: uint32) =
     let msg = daemon.xkbBindings[id]
     if daemon.enqueueHotkeyOverlayDismiss():
       return
+    if msg.kind != MsgKind.CmdKeySequenceAdvance and
+        daemon.currentModel.keySequence.len > 0:
+      # The last chord of a sequence: restore the normal binds first.
+      daemon.enqueue(Msg(kind: MsgKind.CmdKeySequenceCancel))
     if msg.kind in {MsgKind.CmdCloseWindow, MsgKind.CmdCloseWindowById}:
       writeBehaviorEvent(
         "close_window_command_queued",
@@ -505,6 +509,8 @@ proc handleXkbSeatAteUnboundKey*(daemon: var TriadDaemon, id: uint32) =
   daemon.xkbSeatAteUnbound[id] =
     daemon.xkbSeatAteUnbound.getOrDefault(id, 0'u32) + 1'u32
   trace "XKB seat ate unbound key", xkbSeatId = id, count = daemon.xkbSeatAteUnbound[id]
+  if daemon.currentModel.keySequence.len > 0:
+    daemon.enqueue(Msg(kind: MsgKind.CmdKeySequenceCancel))
   if not daemon.enqueueExitSessionConfirmDismiss():
     discard daemon.enqueueHotkeyOverlayDismiss()
 
@@ -524,16 +530,26 @@ proc watchXkbSeatModifiers(
     warn "River XKB modifier watch unavailable; continuing without modifier-state updates",
       boundVersion = version, requiredVersion = RiverXkbBindingsModifierWatchVersion
 
+proc keyCaptureWanted(daemon: TriadDaemon): bool =
+  daemon.currentModel.hotkeyOverlayOpen or daemon.currentModel.exitSessionConfirmOpen or
+    daemon.currentModel.keySequence.len > 0
+
 proc syncHotkeyOverlayKeyCapture*(daemon: var TriadDaemon) =
-  if daemon.currentModel.hotkeyOverlayOpen or daemon.currentModel.exitSessionConfirmOpen:
-    if not daemon.hotkeyOverlayKeyEatArmed:
+  ## Eats the next unbound key while an overlay, the exit dialog or a key
+  ## sequence waits for one. A chord that continues a sequence is bound, so
+  ## it uses up the request; each new chord re-arms it.
+  let steps = daemon.currentModel.keySequence.len
+  if daemon.keyCaptureWanted():
+    if not daemon.hotkeyOverlayKeyEatArmed or daemon.keyEatArmedSteps != steps:
       for xkbSeat in daemon.xkbSeatPointers.values:
         xkbSeat.ensureNextKeyEaten()
       daemon.hotkeyOverlayKeyEatArmed = true
+      daemon.keyEatArmedSteps = steps
   elif daemon.hotkeyOverlayKeyEatArmed:
     for xkbSeat in daemon.xkbSeatPointers.values:
       xkbSeat.cancelEnsureNextKeyEaten()
     daemon.hotkeyOverlayKeyEatArmed = false
+    daemon.keyEatArmedSteps = 0
 
 proc pointerBindingActive(daemon: TriadDaemon, binding: PointerBindingConfig): bool =
   if daemon.currentModel.exitSessionConfirmOpen:
@@ -618,27 +634,46 @@ proc bindingDispatchSuccess(
 proc dispatchKeyBinding*(
     daemon: var TriadDaemon, request: BindingDispatchRequest
 ): BindingDispatchResult =
-  let spec = parseKeySpec(request.binding)
-  if spec.error.len > 0:
-    return request.bindingDispatchFailure(spec.error & ": " & request.binding)
-  if spec.keySym == 0'u32:
+  ## Runs the bind whose chords match `request.binding`. A key sequence may
+  ## be given whole ("Super+s,w"), or in part to start it.
+  let specs = parseKeySequence(request.binding)
+  if specs.len == 0:
     return request.bindingDispatchFailure("invalid key binding: " & request.binding)
+  for spec in specs:
+    if spec.error.len > 0:
+      return request.bindingDispatchFailure(spec.error & ": " & request.binding)
+    if spec.keySym == 0'u32:
+      return request.bindingDispatchFailure("invalid key binding: " & request.binding)
 
-  let candidate =
-    KeyBindingConfig(key: spec.key, keySym: spec.keySym, modifiers: spec.modifiers)
+  let steps = specs.mapIt(it.toKeyStep())
+  var candidate = KeyBindingConfig(
+    key: specs[^1].key, keySym: specs[^1].keySym, modifiers: specs[^1].modifiers
+  )
+  candidate.prefix = steps[0 ..^ 2]
   for binding in daemon.currentModel.resolvedKeyBindings():
-    if not binding.samePhysicalKeySlot(candidate):
+    let whole = binding.samePhysicalKeySlot(candidate)
+    if not whole and not binding.keySlotsCompete(candidate):
       continue
     if not daemon.keyBindingActive(binding):
       return
         request.bindingDispatchFailure("key binding is not active: " & request.binding)
+    if daemon.enqueueHotkeyOverlayDismiss():
+      return request.bindingDispatchSuccess("hide-hotkey-overlay", 1)
+    if not whole:
+      if binding.prefix.len < steps.len:
+        continue
+      # A partial sequence: wait for its next chord, as if typed.
+      daemon.enqueue(Msg(kind: MsgKind.CmdKeySequenceCancel))
+      for step in steps:
+        daemon.enqueue(Msg(kind: MsgKind.CmdKeySequenceAdvance, keySequenceStep: step))
+      return request.bindingDispatchSuccess("key-sequence", int32(steps.len))
     let msg = parseTextCommand(binding.command)
     if msg.isNone:
       return request.bindingDispatchFailure(
         "invalid configured command for key binding: " & request.binding
       )
-    if daemon.enqueueHotkeyOverlayDismiss():
-      return request.bindingDispatchSuccess("hide-hotkey-overlay", 1)
+    if daemon.currentModel.keySequence.len > 0:
+      daemon.enqueue(Msg(kind: MsgKind.CmdKeySequenceCancel))
     daemon.enqueue(msg.get())
     return request.bindingDispatchSuccess(binding.command, 1)
 
@@ -910,7 +945,8 @@ proc overviewKeyBindingFallbacks*(): seq[KeyBindingConfig] =
   result.resolveKeyBindingCommands()
 
 proc sameOverviewKeySlot(binding, candidate: KeyBindingConfig): bool =
-  if binding.mode notin {BindingMode.BindAlways, BindingMode.BindOverview}:
+  if binding.mode notin {BindingMode.BindAlways, BindingMode.BindOverview} or
+      binding.prefix.len > 0:
     return false
   let bindingSym = binding.resolvedKeySym()
   binding.modifiers == candidate.modifiers and bindingSym != 0'u32 and
@@ -918,7 +954,7 @@ proc sameOverviewKeySlot(binding, candidate: KeyBindingConfig): bool =
 
 proc sameModalKeySlot(binding, candidate: KeyBindingConfig): bool =
   let bindingSym = binding.resolvedKeySym()
-  binding.modifiers == candidate.modifiers and bindingSym != 0'u32 and
+  binding.prefix.len == 0 and binding.modifiers == candidate.modifiers and bindingSym != 0'u32 and
     bindingSym == candidate.resolvedKeySym()
 
 proc hasModalKeyBinding(
@@ -981,7 +1017,7 @@ proc modalFallbackKeyBindings(
     candidate.keySym = keySymForBinding(candidate.key, candidate.modifiers)
     model.addModalFallback(result, candidate, targetMode, includeAlwaysExplicit)
   for binding in model.resolvedKeyBindings():
-    if binding.mode notin sourceModes:
+    if binding.mode notin sourceModes or binding.prefix.len > 0:
       continue
     let command = commandForBinding(binding)
     if command.len == 0:
@@ -2016,11 +2052,7 @@ proc attachXkbSeat*(daemon: var TriadDaemon, seat: ptr RiverSeatV1) =
   daemon.xkbSeatPointers[seatId] = xkbSeat
   discard xkbSeat.addListener(xkbSeatListener.addr, daemonData(daemon))
   daemon.watchXkbSeatModifiers(xkbSeat)
-  if daemon.hotkeyOverlayKeyEatArmed and
-      (
-        daemon.currentModel.hotkeyOverlayOpen or
-        daemon.currentModel.exitSessionConfirmOpen
-      ):
+  if daemon.hotkeyOverlayKeyEatArmed and daemon.keyCaptureWanted():
     xkbSeat.ensureNextKeyEaten()
 
 proc destroyBindings*(daemon: var TriadDaemon) =
@@ -2147,21 +2179,34 @@ proc setupDefaultBindings*(daemon: var TriadDaemon) =
       )
       continue
 
+    let pending = daemon.currentModel.keySequence
+    var active: seq[KeyBindingConfig]
     for binding in daemon.currentModel.resolvedKeyBindings():
-      if not daemon.keyBindingActive(binding):
+      if daemon.keyBindingActive(binding):
+        active.add(binding)
+    for entry in active.keyBindingPlan(pending):
+      let sym = entry.binding.keySym
+      if sym == 0:
         continue
-      let parsed = parseTextCommand(binding.command)
-      let sym = binding.keySym
-      if parsed.isSome and sym != 0:
-        addKeyBinding(binding, sym, parsed.get())
-    if not daemon.currentModel.sessionLocked and
-        daemon.currentModel.overviewUsesWorkspacePreviews():
+      if entry.advance.isSome:
+        addKeyBinding(
+          entry.binding,
+          sym,
+          Msg(kind: MsgKind.CmdKeySequenceAdvance, keySequenceStep: entry.advance.get()),
+        )
+      else:
+        let parsed = parseTextCommand(entry.binding.command)
+        if parsed.isSome:
+          addKeyBinding(entry.binding, sym, parsed.get())
+    # Mid-sequence only its next chords are bound, so River eats the rest.
+    let modalFallbacks = pending.len == 0 and not daemon.currentModel.sessionLocked
+    if modalFallbacks and daemon.currentModel.overviewUsesWorkspacePreviews():
       for binding in daemon.currentModel.overviewFallbackKeyBindings():
         let parsed = parseTextCommand(binding.command)
         let sym = binding.keySym
         if parsed.isSome and sym != 0:
           addKeyBinding(binding, sym, parsed.get())
-    if not daemon.currentModel.sessionLocked and daemon.currentModel.recentWindowsActive:
+    if modalFallbacks and daemon.currentModel.recentWindowsActive:
       for binding in daemon.currentModel.recentOpenFallbackKeyBindings():
         let parsed = parseTextCommand(binding.command)
         let sym = binding.keySym

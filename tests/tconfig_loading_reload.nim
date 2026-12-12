@@ -1103,6 +1103,142 @@ bindings {
     check loaded.issues[0].message.contains("key already bound at ")
     check loaded.issues[0].message.endsWith(".kdl:2")
 
+  test "Key sequences split on commas that follow a key":
+    check splitKeySequence("Super+s,w") == @["Super+s", "w"]
+    check splitKeySequence("Super+,") == @["Super+,"]
+    check splitKeySequence("Super+,,w") == @["Super+,", "w"]
+    check splitKeySequence("Super+s,,") == @["Super+s", ","]
+    check splitKeySequence("Super+s, Shift+w") == @["Super+s", "Shift+w"]
+    check splitKeySequence("Super+s,") == @["Super+s", ""]
+    check parseKeySequence("Super+s,")[1].error.contains("write \"Comma\"")
+
+  test "Strict config load accepts the key sequences from issue 18":
+    let loaded = loadStrictConfigContent(
+      """
+bindings {
+  bind "Super+o,s" "screenshot --clipboard-only"
+  bind "Super+o,Shift+s" "screenshot"
+  bind "Super+o,w" "screenshot-window --clipboard-only"
+  bind "Super+o,Shift+w" "screenshot-window"
+  bind "Super+o,x,y" "close-window"
+  bind "Super+," "adjust-master-ratio -0.05"
+}
+""",
+      "key-sequences",
+    )
+    if not loaded.ok:
+      echo loaded.error
+    check loaded.ok
+    let window = loaded.config.keyBindings.filterIt(it.command == "screenshot-window")
+    check window.len == 1
+    check window[0].prefix.len == 1
+    check window[0].prefix[0].key == "o"
+    check window[0].prefix[0].modifiers == 64'u32
+    check window[0].key == "w"
+    check window[0].modifiers == 1'u32
+    check loaded.config.keyBindings.anyIt(
+      it.command == "close-window" and it.prefix.len == 2
+    )
+    check loaded.config.keyBindings.anyIt(it.key == "," and it.prefix.len == 0)
+    check loaded.config.keySequence.timeoutMs == 2000
+    check loaded.config.keySequence.hint
+
+  test "Strict config load rejects key sequences that collide":
+    let prefixBound = loadStrictConfigContent(
+      """
+bindings {
+  bind "Super+s" "move-to-scratchpad"
+  bind "Super+s,w" "screenshot-window"
+}
+""",
+      "sequence-prefix-bound",
+    )
+    check not prefixBound.ok
+    check prefixBound.issues.len == 1
+    check prefixBound.issues[0].line == 3
+    check prefixBound.issues[0].message.contains("\"Super+s\" is bound at ")
+    check prefixBound.issues[0].message.contains("can't also start a key sequence")
+
+    let boundAfter = loadStrictConfigContent(
+      """
+bindings {
+  bind "Super+o,x" "close-window"
+  bind "Super+o,x,y" "spawn-terminal"
+  bind "Mod4+o,x" "spawn-terminal"
+}
+""",
+      "sequence-prefix-after",
+    )
+    check not boundAfter.ok
+    check boundAfter.issues.mapIt(it.line) == @[3, 4]
+    check boundAfter.issues[0].message.contains("can't also start a key sequence")
+    check boundAfter.issues[1].message.contains("key already bound at ")
+
+    let shorter = loadStrictConfigContent(
+      """
+bindings {
+  bind "Super+o,x" "close-window"
+  bind "Super+o" "spawn-terminal"
+}
+""",
+      "sequence-shorter-after",
+    )
+    check not shorter.ok
+    check shorter.issues[0].message.contains("starts the sequence \"Super+o,x\"")
+
+    let otherMode = loadStrictConfigContent(
+      """
+bindings {
+  bind "Super+o" "spawn-terminal" mode="overview"
+  bind "Super+o,x" "close-window"
+}
+""",
+      "sequence-other-mode",
+    )
+    check otherMode.ok
+
+  test "Strict config load names the bad key of a sequence":
+    let loaded = loadStrictConfigContent(
+      """
+bindings {
+  bind "Super+o,Enterr" "spawn-terminal"
+  bind "Super+p,Win+x" "close-window"
+  bind "Super+o," "close-window"
+}
+""",
+      "sequence-bad-step",
+    )
+    check not loaded.ok
+    check loaded.issues.len == 3
+    check loaded.issues[0].message.contains("key 2: unknown key \"Enterr\"")
+    check loaded.issues[1].message.contains("key 2: unknown modifier \"Win\"")
+    check loaded.issues[2].message.contains("write \"Comma\"")
+
+  test "Strict config load checks the key-sequence block":
+    let accepted = loadStrictConfigContent(
+      "key-sequence {\n  timeout-ms 0\n  hint #false\n}\n", "key-sequence-block"
+    )
+    check accepted.ok
+    check accepted.config.keySequence.timeoutMs == 0
+    check not accepted.config.keySequence.hint
+
+    let flag =
+      loadStrictConfigContent("key-sequence {\n  hint\n}\n", "key-sequence-flag")
+    check flag.ok
+    check flag.config.keySequence.hint
+
+    let tooLong = loadStrictConfigContent(
+      "key-sequence {\n  timeout-ms 90000\n}\n", "key-sequence-too-long"
+    )
+    check not tooLong.ok
+    check tooLong.issues[0].message.contains("expected 0 to 60000 milliseconds")
+
+    let typo = loadStrictConfigContent(
+      "key-sequence {\n  timout-ms 500\n}\n", "key-sequence-typo"
+    )
+    check not typo.ok
+    check typo.issues[0].message.contains("timeout-ms")
+
   test "Strict config load points misplaced and split binds home":
     let topLevel =
       loadStrictConfigContent("bind \"Super+q\" \"close-window\"\n", "top-level-bind")

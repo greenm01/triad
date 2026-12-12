@@ -344,7 +344,7 @@ exit 1
     check source.contains("\"frame_tick_reason_counts\"")
     check source.contains("incrementFrameTickReasonCounts")
     check source.contains("daemon.tickCursorVisibility()")
-    check source.contains("reason != \"recent-focus\"")
+    check source.contains("reason notin [\"recent-focus\", \"key-sequence\"]")
     check source.contains("AnimationTickIntervalMs = int64(DefaultFrameIntervalMs)")
     check source.contains("manageReason == AnimationManageReason")
     check source.contains("\"recent_delta\"")

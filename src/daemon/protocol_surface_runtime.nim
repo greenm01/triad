@@ -737,7 +737,14 @@ proc syncOverviewSurfaces*(daemon: var TriadDaemon) =
       daemon.destroyProtocolSurface(surf)
 
 proc syncHotkeyOverlaySurface*(daemon: var TriadDaemon, screen: Rect) =
-  if not daemon.currentModel.hotkeyOverlayOpen:
+  ## The overlay surface also carries the key-sequence hint.
+  let hintRows =
+    if daemon.currentModel.hotkeyOverlayOpen or
+        not daemon.currentModel.keySequenceConfig.hint:
+      @[]
+    else:
+      daemon.currentModel.keySequenceHintRows()
+  if not daemon.currentModel.hotkeyOverlayOpen and hintRows.len == 0:
     if daemon.hotkeyOverlaySurfaceId != 0 and
         daemon.surfaceTable.hasKey(daemon.hotkeyOverlaySurfaceId):
       var surf = daemon.surfaceTable[daemon.hotkeyOverlaySurfaceId]
@@ -757,9 +764,20 @@ proc syncHotkeyOverlaySurface*(daemon: var TriadDaemon, screen: Rect) =
       not daemon.surfaceTable.hasKey(daemon.hotkeyOverlaySurfaceId):
     return
 
-  let rows = daemon.currentModel.hotkeyOverlayRows()
   let rendered =
-    renderHotkeyOverlayBuffer(rows, screen, daemon.currentModel.hotkeyOverlay.columns)
+    if hintRows.len > 0:
+      renderHotkeyOverlayBuffer(
+        hintRows,
+        screen,
+        daemon.currentModel.hotkeyOverlay.columns,
+        daemon.currentModel.keySequenceHintTitle(),
+      )
+    else:
+      renderHotkeyOverlayBuffer(
+        daemon.currentModel.hotkeyOverlayRows(),
+        screen,
+        daemon.currentModel.hotkeyOverlay.columns,
+      )
   var surf = daemon.surfaceTable[daemon.hotkeyOverlaySurfaceId]
   let buffer = daemon.createArgbShmBuffer(rendered)
   if buffer != nil:

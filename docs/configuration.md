@@ -320,6 +320,48 @@ active layout does type, such as `Super+й`, takes precedence. To tie a binding
 to one layout, give it that layout's index: `bind "Super+q" "close-window"
 layout=0`.
 
+### Key Sequences
+
+Separate chords with commas to bind a sequence. Press `Super+o`, let go,
+then press `w`:
+
+```kdl
+bindings {
+  bind "Super+o,s" "screenshot --clipboard-only"
+  bind "Super+o,Shift+s" "screenshot"
+  bind "Super+o,w" "screenshot-window --clipboard-only"
+  bind "Super+o,Shift+w" "screenshot-window"
+}
+```
+
+After the first chord, a panel lists the keys that can follow. Any other key,
+Escape included, cancels the sequence and goes nowhere; so does waiting two
+seconds. You may keep the first chord's modifiers held: `Super+o` then
+`Super+w` fires the `w` bind, unless `"Super+o,Super+w"` is bound itself.
+Sequences may run longer than two chords.
+
+A comma separates chords only after a key, so `"Super+,"` still binds the
+comma key and `"Super+,,w"` means `Super+,` then `w`.
+
+A chord can't both run a command and start a sequence. The defaults bind
+`Super+s`, so `"Super+s,w"` is an error until you rebind or remove `Super+s`;
+validation names both lines.
+
+`mode` and layout scopes apply to the whole sequence and `on-release` to its
+last chord. To change the timeout or hide the panel:
+
+```kdl
+key-sequence {
+  timeout-ms 2000  // 0 waits until a key is pressed
+  hint #true
+}
+```
+
+`triad msg dispatch-binding key "Super+o,w"` runs a sequence's command;
+`"Super+o"` alone starts it.
+
+### Pointer Bindings
+
 Pointer move/resize works for floating windows and for tiled windows in Triad's
 built-in/native layouts. Tiled scroller windows can be dragged between columns
 or into another column stack using the nearest insertion gap, including visible

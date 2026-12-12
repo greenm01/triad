@@ -26,6 +26,7 @@ type
     scratchpad*: ScratchpadConfig
     cursor*: CursorConfig
     hotkeyOverlay*: HotkeyOverlayConfig
+    keySequence*: KeySequenceConfig
     configNotification*: ConfigNotificationConfig
     captureSession*: CaptureSessionConfig
     presentationMode*: PresentationMode

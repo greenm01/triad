@@ -9,7 +9,7 @@ const
     "switch-events", "shells", "janet", "terminal", "screen-lock", "scratchpad",
     "overview", "recent-windows", "layout-switch-toast", "floating", "screenshot",
     "input", "cursor", "hotkey-overlay", "config-notification", "presentation-mode",
-    "allow-exit-session", "protocol-surfaces",
+    "allow-exit-session", "protocol-surfaces", "key-sequence",
   ]
 
 type Problem* = object
@@ -659,6 +659,28 @@ proc validateRecentWindowsNode(node: KdlNode, context: string): Problem =
     if result.len > 0:
       return
 
+proc validateKeySequenceNode(node: KdlNode, context: string): Problem =
+  result = node.validateNamedChildren(context, ["timeout-ms", "hint"])
+  if result.len > 0:
+    return
+  for child in node.children:
+    defer:
+      result = result.at(child)
+    let childContext = context & "." & child.name
+    case child.name
+    of "timeout-ms":
+      result = child.expectArgs(childContext, 1)
+      if result.len == 0:
+        result = child.expectIntegerArg(childContext)
+      if result.len == 0 and child.args[0].kInt() notin 0 .. 60_000:
+        result = childContext & ": expected 0 to 60000 milliseconds"
+    of "hint":
+      result = child.validateFlagNode(childContext)
+    else:
+      discard
+    if result.len > 0:
+      return
+
 proc validateNamedChildren(
     node: KdlNode,
     context: string,
@@ -763,6 +785,8 @@ proc validateConfigNode(node: KdlNode, index: int): Problem =
     result = node.validateNamedChildren(
       context, ["skip-at-startup", "hide-not-bound", "position", "columns"]
     )
+  of "key-sequence":
+    result = node.validateKeySequenceNode(context)
   of "config-notification":
     result = node.validateNamedChildren(
       context, ["reload-succeeded", "reload-failed", "reload-rolled-back"]

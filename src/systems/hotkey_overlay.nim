@@ -62,12 +62,19 @@ proc prettyKeyName(key: string): string =
     else:
       key
 
-proc prettyBinding(binding: KeyBindingConfig): string =
-  let parts = binding.modifiers.modifierNames()
+proc prettyStep(step: KeyStep): string =
+  let parts = step.modifiers.modifierNames()
   if parts.len == 0:
-    binding.key.prettyKeyName()
+    step.key.prettyKeyName()
   else:
-    parts.join(" + ") & " + " & binding.key.prettyKeyName()
+    parts.join(" + ") & " + " & step.key.prettyKeyName()
+
+proc prettySteps*(steps: seq[KeyStep]): string =
+  ## "Super + S, W" for a key sequence.
+  steps.mapIt(it.prettyStep()).join(", ")
+
+proc prettyBinding(binding: KeyBindingConfig): string =
+  binding.keySteps().prettySteps()
 
 proc commandBase(command: string): string =
   let parts = command.strip().splitWhitespace()
@@ -148,3 +155,37 @@ proc hotkeyOverlayRows*(model: Model): seq[HotkeyOverlayRow] =
     if id.isSome and id.unsafeGet() in {CommandId.Spawn, CommandId.SpawnTerminal} and
         (binding.modifiers and 64'u32) != 0:
       result.addRow(binding.rowForBinding())
+
+proc keySequenceHintRows*(model: Model): seq[HotkeyOverlayRow] =
+  ## The chords that continue the pending key sequence, one row each.
+  let pending = model.keySequence
+  if pending.len == 0:
+    return
+  var seen: seq[KeyStep]
+  for binding in model.resolvedKeyBindings():
+    let steps = binding.keySteps()
+    if steps.len <= pending.len or
+        not model.bindingModeActiveInCurrentProfile(binding.mode):
+      continue
+    var matches = true
+    for i in 0 ..< pending.len:
+      if not steps[i].sameKeyStep(pending[i]):
+        matches = false
+        break
+    if not matches:
+      continue
+    let next = steps[pending.len]
+    if seen.anyIt(it.sameKeyStep(next)):
+      continue
+    seen.add(next)
+    let label =
+      if steps.len > pending.len + 1:
+        "more…"
+      elif binding.hotkeyOverlayTitleKind == HotkeyOverlayTitleKind.HotkeyTitleCustom:
+        binding.hotkeyOverlayTitle
+      else:
+        binding.defaultCommandLabel()
+    result.add(HotkeyOverlayRow(key: next.prettyStep(), label: label))
+
+proc keySequenceHintTitle*(model: Model): string =
+  model.keySequence.prettySteps() & " …"

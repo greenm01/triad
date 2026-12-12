@@ -194,9 +194,12 @@ proc cursorShakeTickNeeded(daemon: TriadDaemon): bool =
     if state.enlarged:
       return true
 
+proc keySequenceTickNeeded(daemon: TriadDaemon): bool =
+  daemon.keySequenceDeadlineMs > 0
+
 proc frameTickNeeded(daemon: TriadDaemon, nowMs: int64): bool =
   daemon.runtimeState.model.needsFrameTick() or daemon.cursorShakeTickNeeded() or
-    daemon.cursorVisibilityTickNeeded(nowMs)
+    daemon.cursorVisibilityTickNeeded(nowMs) or daemon.keySequenceTickNeeded()
 
 proc frameTickNeeded(daemon: TriadDaemon): bool =
   daemon.frameTickNeeded(unixMs())
@@ -207,13 +210,15 @@ proc frameTickReasons(daemon: TriadDaemon, nowMs: int64): seq[string] =
     result.add("cursor-shake")
   if daemon.cursorVisibilityTickNeeded(nowMs):
     result.add("cursor-visibility")
+  if daemon.keySequenceTickNeeded():
+    result.add("key-sequence")
 
 proc frameTickReasons(daemon: TriadDaemon): seq[string] =
   daemon.frameTickReasons(unixMs())
 
 proc reasonsNeedFrameRate(reasons: seq[string]): bool =
   for reason in reasons:
-    if reason != "recent-focus":
+    if reason notin ["recent-focus", "key-sequence"]:
       return true
   false
 
@@ -761,6 +766,9 @@ proc processQueuedMessages(configPath, niriSocketPath: string): bool =
         inc daemon.perfCounters.activeFrameTicks
       daemon.tickCursorShake()
       daemon.tickCursorVisibility()
+      if daemon.keySequenceDeadlineMs > 0 and unixMs() >= daemon.keySequenceDeadlineMs:
+        daemon.keySequenceDeadlineMs = 0
+        daemon.enqueue(Msg(kind: MsgKind.CmdKeySequenceCancel))
 
     let previousOverview = daemon.runtimeState.model.overviewActive
     let previousRecentWindows = daemon.runtimeState.model.recentWindowsActive
@@ -768,6 +776,7 @@ proc processQueuedMessages(configPath, niriSocketPath: string): bool =
     let previousLayerFocusExclusive = daemon.runtimeState.model.layerFocusExclusive
     let previousExitSessionConfirm = daemon.runtimeState.model.exitSessionConfirmOpen
     let previousActiveModifiers = daemon.runtimeState.model.activeModifiers
+    let previousKeySequence = daemon.runtimeState.model.keySequence.len
     let previousLayoutBindingId = daemon.runtimeState.model.activeLayoutBindingId()
     let previousPointerOpActive =
       daemon.runtimeState.model.pointerOp.kind != PointerOpKind.OpNone
@@ -841,9 +850,17 @@ proc processQueuedMessages(configPath, niriSocketPath: string): bool =
         previousExitSessionConfirm != daemon.runtimeState.model.exitSessionConfirmOpen or
         previousLayoutBindingId != daemon.runtimeState.model.activeLayoutBindingId() or
         recentModifiersChanged or
+        previousKeySequence != daemon.runtimeState.model.keySequence.len or
         previousShortcutsInhibited !=
         daemon.runtimeState.model.keyboardShortcutsInhibited():
       daemon.requestBindingReconfigure("binding profile changed")
+    if previousKeySequence != daemon.runtimeState.model.keySequence.len:
+      let timeoutMs = daemon.runtimeState.model.keySequenceConfig.timeoutMs
+      daemon.keySequenceDeadlineMs =
+        if daemon.runtimeState.model.keySequence.len > 0 and timeoutMs > 0:
+          unixMs() + int64(timeoutMs)
+        else:
+          0
 
     if previousSessionLocked != daemon.runtimeState.model.sessionLocked or
         previousLayerFocusExclusive != daemon.runtimeState.model.layerFocusExclusive:

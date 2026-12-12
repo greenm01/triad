@@ -142,6 +142,7 @@ proc setSessionLockedState*(model: var Model, locked: bool): bool =
   model.sessionLocked = locked
   if locked:
     discard model.clearPointerOp()
+    model.keySequence = @[]
   true
 
 proc setActiveModifiersState*(model: var Model, modifiers: uint32): bool =

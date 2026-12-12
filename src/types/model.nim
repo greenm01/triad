@@ -7,15 +7,15 @@ from runtime_values import
   AxisBindingConfig, CaptureSessionConfig, ConfigNotificationConfig, CursorConfig,
   EnvironmentEntryConfig, InputConfig, GestureBindingConfig, JanetConfig,
   JanetLayoutConfig, JanetLayoutId, KeyBindingConfig, LayoutMode, LayoutSelection,
-  HotkeyOverlayConfig, FrameTabsConfig, LayoutSwitchToastConfig, OutputConfigTransform,
-  OutputLayoutRow, OutputModeKind, OutputPositionKind, ParentedRole, SpiralLayoutConfig,
-  OverviewHotCornersConfig, PointerBindingConfig, PointerDropKind, PointerOpKind,
-  PresentationMode, ProtocolSurfacesConfig, ShellsConfig, RecentWindowFilter,
-  RecentWindowScope, RecentWindowsConfig, ScreenshotConfig, SwitchEventConfig,
-  TerminalConfig, WindowRuleBorderConfig, WindowRuleFloatingConfig,
-  WindowRuleFloatingPositionConfig, WindowRuleFocusRingConfig,
-  WindowRuleIdleInhibitMode, WindowRuleMaximizePolicy, SplitTreeNodeMode, Direction,
-  FrameNodeKind, FrameSplitOrientation, NativeLayoutId
+  HotkeyOverlayConfig, KeySequenceConfig, KeyStep, FrameTabsConfig,
+  LayoutSwitchToastConfig, OutputConfigTransform, OutputLayoutRow, OutputModeKind,
+  OutputPositionKind, ParentedRole, SpiralLayoutConfig, OverviewHotCornersConfig,
+  PointerBindingConfig, PointerDropKind, PointerOpKind, PresentationMode,
+  ProtocolSurfacesConfig, ShellsConfig, RecentWindowFilter, RecentWindowScope,
+  RecentWindowsConfig, ScreenshotConfig, SwitchEventConfig, TerminalConfig,
+  WindowRuleBorderConfig, WindowRuleFloatingConfig, WindowRuleFloatingPositionConfig,
+  WindowRuleFocusRingConfig, WindowRuleIdleInhibitMode, WindowRuleMaximizePolicy,
+  SplitTreeNodeMode, Direction, FrameNodeKind, FrameSplitOrientation, NativeLayoutId
 
 type
   WindowAdmissionState* {.pure.} = enum
@@ -594,6 +594,7 @@ type
     hotkeyOverlayOpen*: bool
     hotkeyOverlayShownOnce*: bool
     exitSessionConfirmOpen*: bool
+    keySequence*: seq[KeyStep] ## Chords of a key sequence pressed so far.
     configErrorOpen*: bool ## The config-error banner is showing.
     configErrorTitle*: string
     configErrorIssues*: seq[string]
@@ -670,6 +671,7 @@ type
     keyboardLayoutIndex*: uint32
     cursor*: CursorConfig
     hotkeyOverlay*: HotkeyOverlayConfig
+    keySequenceConfig*: KeySequenceConfig
     configNotification*: ConfigNotificationConfig
     captureSession*: CaptureSessionConfig
     recentWindows*: RecentWindowsConfig

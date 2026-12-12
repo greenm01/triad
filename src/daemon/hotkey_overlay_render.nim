@@ -48,10 +48,12 @@ proc columnCount(rowCount, rowsPerColumn, requestedColumns: int): int =
   max(1, min(requestedColumns, (rowCount + rowsPerColumn - 1) div rowsPerColumn))
 
 proc renderHotkeyOverlayBuffer*(
-    rows: seq[HotkeyOverlayRow], screen: Rect, columns: int32
+    rows: seq[HotkeyOverlayRow],
+    screen: Rect,
+    columns: int32,
+    title = "Important Hotkeys",
 ): PixelBuffer =
   let
-    title = "Important Hotkeys"
     titleMetrics = title.textMetrics(HotkeyTitleStyle)
     rowH = max(18'i32, HotkeyBodyStyle.textHeight())
     requestedColumns = max(1, min(4, int(columns)))

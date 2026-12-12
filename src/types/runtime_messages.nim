@@ -230,6 +230,8 @@ type
     CmdHideHotkeyOverlay
     CmdToggleHotkeyOverlay
     CmdDismissConfigError
+    CmdKeySequenceAdvance
+    CmdKeySequenceCancel
     CmdTick
     CmdExpireStartupWindowRules
     CmdConfigReload
@@ -376,6 +378,8 @@ type
       newModifiers*: uint32
     of MsgKind.CmdOverviewTab:
       overviewTabModifiers*: uint32
+    of MsgKind.CmdKeySequenceAdvance:
+      keySequenceStep*: KeyStep
     of MsgKind.CmdMoveFloating:
       moveDX*, moveDY*: int32
     of MsgKind.CmdSetLayout:

@@ -617,10 +617,20 @@ type
     started*: seq[string]
     stopped*: seq[string]
 
+  KeyStep* = object ## One chord in a key sequence.
+    key*: string
+    keySym*: uint32
+    modifiers*: uint32
+
+  KeySequenceConfig* = object
+    timeoutMs*: int ## 0 waits until a key is pressed.
+    hint*: bool
+
   KeyBindingConfig* = object
     key*: string
     keySym*: uint32
     modifiers*: uint32
+    prefix*: seq[KeyStep] ## Chords pressed before this one; empty for a plain bind.
     command*: string
     commandId*: Option[CommandId]
     mode*: BindingMode

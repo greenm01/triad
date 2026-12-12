@@ -335,6 +335,8 @@ type
     bindingsConfigured*: bool
     bindingsReconfigurePending*: bool
     hotkeyOverlayKeyEatArmed*: bool
+    keyEatArmedSteps*: int ## Key-sequence chords pressed when the eat was armed.
+    keySequenceDeadlineMs*: int64 ## 0 when no key sequence can time out.
     manageRequestPending*: bool
     manageRequestReason*: string
     activeManageReason*: string

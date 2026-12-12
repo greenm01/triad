@@ -29,8 +29,12 @@ from ../src/daemon/state import
 from ../src/daemon/state import QueuedMsgOrigin
 import ../src/ipc/[binding_dispatch, commands, niri_compat, socket]
 import ../src/layouts/scroller
-import ../src/state/[invariants, snapshot]
-import ../src/systems/[daemon_view, runtime, runtime_facade, update]
+import ../src/state/[engine, invariants, snapshot]
+import ../src/entities/runtime_ops
+import
+  ../src/systems/
+    [binding_profiles, daemon_view, hotkey_overlay, runtime, runtime_facade, update]
+import kdl
 from ../src/types/model import Model, OutputRuleData
 import ../src/types/[projection_values, runtime_values, shell_snapshot]
 import ../src/utils/[process_options, process_memory, screenshot_capture, session_env]
@@ -1358,6 +1362,126 @@ suite "Crash hardening":
     check daemon.hasQueuedMessages()
     let dismissMsg = daemon.popQueuedMessage()
     check dismissMsg.kind == MsgKind.CmdHideHotkeyOverlay
+
+  proc sequenceConfig(): Config =
+    loadConfigNodes(
+      parseKdl(
+        """
+bindings {
+  bind "Super+t" "spawn-terminal"
+  bind "Super+o,s" "screenshot --clipboard-only"
+  bind "Super+o,Shift+s" "screenshot"
+  bind "Super+o,w" "screenshot-window --clipboard-only"
+  bind "Super+o,Super+w" "close-window"
+  bind "Super+o,x,y" "focus-next"
+}
+"""
+      )
+    )
+
+  proc planKeys(plan: seq[PlannedKeyBinding]): seq[string] =
+    for entry in plan:
+      var key = $entry.binding.modifiers & "+" & entry.binding.key
+      if entry.advance.isSome:
+        key.add(">")
+      result.add(key)
+
+  test "Key sequence plan binds each prefix once, then only its next chords":
+    let bindings = sequenceConfig().keyBindings
+    # The built-in recent-window binds follow the configured ones.
+    let idle = bindings.keyBindingPlan(@[]).planKeys()
+    check idle[0 .. 1] == @["64+t", "64+o>"]
+    check idle.countIt(it.endsWith(">")) == 1
+
+    let afterO = bindings.keyBindingPlan(@[bindings[1].prefix[0]])
+    # Explicit chords first, then the same chords with Super still held,
+    # except Super+w, which is bound to something else.
+    check afterO.planKeys() ==
+      @["0+s", "1+s", "0+w", "64+w", "0+x>", "64+s", "65+s", "64+x>"]
+    check afterO[3].binding.command == "close-window"
+    check afterO[5].binding.command == "screenshot --clipboard-only"
+    check afterO[7].advance.get().modifiers == 0'u32
+
+    let afterX = bindings.keyBindingPlan(
+      @[bindings[1].prefix[0], KeyStep(key: "x", keySym: 0x78'u32)]
+    )
+    check afterX.planKeys() == @["0+y", "64+y"]
+    check afterX[0].binding.command == "focus-next"
+
+  test "Key sequence chords advance, finish, and cancel":
+    var daemon = initTriadDaemon()
+    daemon.runtimeState = initRuntimeStateFromConfig(sequenceConfig())
+    let step = KeyStep(key: "o", keySym: 0x6f'u32, modifiers: 64'u32)
+    daemon.xkbBindings[1'u32] =
+      Msg(kind: MsgKind.CmdKeySequenceAdvance, keySequenceStep: step)
+    daemon.xkbBindingModes[1'u32] = BindingMode.BindAlways
+    daemon.xkbBindings[2'u32] = Msg(kind: MsgKind.CmdFocusNext)
+    daemon.xkbBindingModes[2'u32] = BindingMode.BindAlways
+
+    daemon.handleXkbBindingPressed(1'u32)
+    check daemon.popQueuedMessage().kind == MsgKind.CmdKeySequenceAdvance
+    check not daemon.hasQueuedMessages()
+
+    daemon.runtimeState.model.keySequence = @[step]
+    daemon.handleXkbBindingPressed(2'u32)
+    check daemon.popQueuedMessage().kind == MsgKind.CmdKeySequenceCancel
+    check daemon.popQueuedMessage().kind == MsgKind.CmdFocusNext
+
+    daemon.handleXkbSeatAteUnboundKey(7'u32)
+    check daemon.popQueuedMessage().kind == MsgKind.CmdKeySequenceCancel
+    check not daemon.hasQueuedMessages()
+
+    daemon.runtimeState.model.keySequence = @[]
+    daemon.handleXkbSeatAteUnboundKey(7'u32)
+    check not daemon.hasQueuedMessages()
+
+  test "Key sequence state clears on lock and exit confirm":
+    var model = initRuntimeStateFromConfig(sequenceConfig()).model
+    let step = KeyStep(key: "o", keySym: 0x6f'u32, modifiers: 64'u32)
+    check model.advanceKeySequence(step)
+    check model.keySequence.len == 1
+    discard model.setSessionLockedState(true)
+    check model.keySequence.len == 0
+
+    discard model.advanceKeySequence(step)
+    discard model.setExitSessionConfirmOpen(true)
+    check model.keySequence.len == 0
+    check not model.cancelKeySequence()
+
+  test "Key sequence hint lists the next chords":
+    var model = initRuntimeStateFromConfig(sequenceConfig()).model
+    check model.keySequenceHintRows().len == 0
+    model.keySequence = @[KeyStep(key: "o", keySym: 0x6f'u32, modifiers: 64'u32)]
+    let rows = model.keySequenceHintRows()
+    check rows.mapIt(it.key) == @["S", "Shift + S", "W", "Super + W", "X"]
+    check rows[1].label == "Screenshot"
+    check rows[4].label == "more…"
+    check model.keySequenceHintTitle() == "Super + O …"
+    check model.hotkeyOverlayRows().anyIt(
+      it.key == "Super + O, S" and it.label == "Take a Screenshot"
+    )
+
+  test "IPC dispatches whole and partial key sequences":
+    var daemon = initTriadDaemon()
+    daemon.runtimeState = initRuntimeStateFromConfig(sequenceConfig())
+    let whole = daemon.dispatchBindingRequest(
+      BindingDispatchRequest(kind: BindingDispatchKind.BindKey, binding: "Super+o,x,y")
+    )
+    check whole.ok
+    check daemon.popQueuedMessage().kind == MsgKind.CmdFocusNext
+    check not daemon.hasQueuedMessages()
+
+    let partial = daemon.dispatchBindingRequest(
+      BindingDispatchRequest(kind: BindingDispatchKind.BindKey, binding: "Super+o,x")
+    )
+    check partial.ok
+    check daemon.popQueuedMessage().kind == MsgKind.CmdKeySequenceCancel
+    check daemon.popQueuedMessage().keySequenceStep.key == "o"
+    check daemon.popQueuedMessage().keySequenceStep.key == "x"
+
+    check not daemon.dispatchBindingRequest(
+      BindingDispatchRequest(kind: BindingDispatchKind.BindKey, binding: "Super+o,q")
+    ).ok
 
   test "Hotkey overlay hides after River eats an unbound key":
     var daemon = initTriadDaemon()

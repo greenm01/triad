@@ -136,6 +136,13 @@ hotkey-overlay {
     position "center"
 }
 
+// Key sequences such as bind "Super+o,w" show the keys that can follow the
+// first chord. Any other key cancels, as does waiting timeout-ms.
+// key-sequence {
+//     timeout-ms 2000
+//     hint #true
+// }
+
 layout-switch-toast {
     enabled #true
     timeout-ms 900
@@ -149,6 +156,7 @@ layout-switch-toast {
 
 // Your binds replace Triad's defaults, so keep every bind you want here.
 // Run `triad validate-config` after editing; a broken config is never applied.
+// Commas bind a key sequence: "Super+o,w" means Super+o, then w.
 bindings {
     bind "Ctrl+Alt+Delete" "exit-session" allow-inhibiting=#false hotkey-overlay-title="Exit Triad"
     bind "Super+?" "toggle-hotkey-overlay" allow-inhibiting=#false hotkey-overlay-title="Show Important Hotkeys"
