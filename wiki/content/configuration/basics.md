@@ -25,8 +25,22 @@ Check your configuration syntax without launching the daemon:
 triad validate-config
 ```
 
+Validation reports every problem at once, each with its file, line, and
+column, and suggests the nearest name for a typo:
+
+```text
+triad: config invalid: 2 problems
+~/.config/triad/config.kdl:42:5: bindings.bind[3] "Win+q": unknown modifier "Win"; did you mean "Super"?
+~/.config/triad/config.kdl:57:5: bindings.bind[9] "Super+Enterr": unknown key "Enterr"; did you mean "Enter"?
+```
+
 ### Hot Reloading
 Triad watches your configuration and reloads instantly when you save, including any files added via the `include` directive.
+
+A broken config is never applied. If a save doesn't validate, Triad keeps
+running the config it has and shows a red banner naming the problems. Fix the
+file and the banner clears on the next good save; `triad msg
+dismiss-config-error` hides it sooner.
 
 ### Modular Configuration
 Split your configuration into multiple files:

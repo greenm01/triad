@@ -30,10 +30,17 @@ bindings {
 }
 ```
 
-Modifier keys: `Super`, `Ctrl`, `Alt`, `Shift`. Combine with `+`.
+Your binds replace the defaults; they don't add to them. Once your config has
+one `bind`, it has only the binds you write, plus `Super+?` for the hotkey
+overlay unless you bind that command yourself. Start from the `bindings` block
+in `config.default.kdl` to keep the defaults you want.
 
-Key names follow XKB conventions. Use `xkbcli interactive-wayland` or
-`wev` to find the name of any key.
+Modifiers are `Super` (or `Logo`, `Mod4`), `Ctrl`, `Alt` (or `Mod1`), `Shift`,
+`Mod3` and `Mod5`. Combine them with `+`. Any other name, such as `Win` or
+`Cmd`, is an error.
+
+Keys take any XKB keysym name: `F1`, `KP_Enter`, `XF86AudioPlay` and so on.
+Use `xkbcli interactive-wayland` or `wev` to find the name of any key.
 
 The default config binds `Super+Shift+b` to minimize the focused window and
 `Super+Alt+b` to restore the most recently minimized window.
@@ -50,6 +57,42 @@ To tie a binding to one layout, give it that layout's index:
 ```kdl
 bindings {
   bind "Super+q" "close-window" layout=0
+}
+```
+
+## Key Sequences
+
+Separate chords with commas to bind a sequence. Press `Super+i`, let go, then
+press `w`:
+
+```kdl
+bindings {
+  bind "Super+i,s" "screenshot --clipboard-only"
+  bind "Super+i,Shift+s" "screenshot"
+  bind "Super+i,w" "screenshot-window --clipboard-only"
+  bind "Super+i,Shift+w" "screenshot-window"
+}
+```
+
+After the first chord, a panel lists the keys that can follow. Any other key,
+Escape included, cancels the sequence and goes nowhere; so does waiting two
+seconds. You may keep the first chord's modifiers held: `Super+i` then
+`Super+w` fires the `w` bind, unless `"Super+i,Super+w"` is bound itself.
+Sequences may run longer than two chords.
+
+A comma separates chords only after a key, so `"Super+,"` still binds the
+comma key, and `"Super+,,w"` means `Super+,` then `w`.
+
+A chord can't both run a command and start a sequence. The defaults bind
+`Super+s`, so `"Super+s,w"` is an error until you rebind or remove `Super+s`;
+`triad validate-config` names both lines.
+
+To change the timeout or hide the panel:
+
+```kdl
+key-sequence {
+  timeout-ms 2000  // 0 waits until a key is pressed
+  hint #true
 }
 ```
 
@@ -121,18 +164,6 @@ Use the same command text you would pass to `triad msg`:
 bindings {
   bind "Super+Space"  "spawn fuzzel"
   bind "Super+Print"  "screenshot --clipboard-only"
-}
-```
-
-## Repeating Bindings
-
-By default, bindings trigger once per press. Add `repeat=#true` for bindings
-that should fire repeatedly while held:
-
-```kdl
-bindings {
-  bind "Super+h" "focus-left"  repeat=#true
-  bind "Super+l" "focus-right" repeat=#true
 }
 ```
 

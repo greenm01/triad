@@ -111,9 +111,31 @@ check that your config uses `ext/workspaces`. For stock Noctalia 5.6, check that
 workspaces widget is present in the bar. See
 [Shell Setup](@/configuration/shell-setup.md#standard-wayland-workspaces) for examples.
 
+## A Red Banner Appears
+
+Triad found problems in your config and didn't apply it. The banner's title
+says what Triad did instead, and below it are the first few problems, each with
+its file and line:
+
+- **Config error: kept the running config.** A save didn't validate, so your
+  session keeps the config it had.
+- **Config error: Triad reload refused.** `triad-reload` (Ctrl+Alt+r by
+  default) won't restart into a config that doesn't validate.
+- **Config error: running your last good config.** Your config didn't validate
+  at login, so Triad started with the last one that did, saved in
+  `~/.local/state/triad/last-good-config.kdl`.
+- **Config error: running Triad's built-in defaults.** The same, with no saved
+  copy to fall back on.
+
+Run `triad validate-config` for the full list, then fix and save. The banner
+clears when a good config loads. Commands under `config-notification
+{ reload-failed }` get the error text in `TRIAD_CONFIG_ERROR`.
+
 ## Config Edit Breaks Startup
 
-If a bad edit prevents Triad from launching, start it with a known-good config:
+Triad doesn't start with a config that fails validation; it falls back to the
+last good config, then its built-in one, and shows the banner above. To start
+from a specific file instead:
 
 ```bash
 triad --config ~/.config/triad/config.kdl.bak
