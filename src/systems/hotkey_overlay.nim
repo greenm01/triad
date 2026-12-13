@@ -1,4 +1,5 @@
 import std/[options, sequtils, strutils]
+import ../config/keysyms
 import ../state/engine
 import ../types/runtime_values
 import ../ipc/command_registry
@@ -103,19 +104,31 @@ proc defaultCommandLabel(binding: KeyBindingConfig): string =
   else:
     commandName(id.unsafeGet()).replace("-", " ").capitalizeAscii()
 
-proc findBindingForCommand(
-    bindings: seq[KeyBindingConfig], command: string
-): Option[KeyBindingConfig] =
+proc bindingsForCommand(
+    model: Model, bindings: seq[KeyBindingConfig], command: string
+): seq[int] =
+  ## Indexes of the active, visible binds for command, in config order.
   let target = resolveCommandId(command)
   if target.isNone:
-    return none(KeyBindingConfig)
-  for binding in bindings:
-    if binding.hotkeyOverlayTitleKind == HotkeyOverlayTitleKind.HotkeyTitleHidden:
+    return
+  for idx, binding in bindings:
+    if binding.hotkeyOverlayTitleKind == HotkeyOverlayTitleKind.HotkeyTitleHidden or
+        not model.bindingModeActiveInCurrentProfile(binding.mode):
       continue
     let id = binding.resolvedCommandId()
     if id.isSome and id.unsafeGet() == target.unsafeGet():
-      return some(binding)
-  none(KeyBindingConfig)
+      result.add(idx)
+
+proc mirrorsShownBind(
+    binding: KeyBindingConfig, bindings: seq[KeyBindingConfig], shown: seq[int]
+): bool =
+  ## True for an arrow bind whose h/j/k/l twin the row already shows.
+  for idx in shown:
+    let other = bindings[idx]
+    if other.modifiers == binding.modifiers and other.prefix == binding.prefix and
+        cmpIgnoreCase(other.key.mirroredArrowKey(), binding.key) == 0:
+      return true
+  false
 
 proc rowForBinding(binding: KeyBindingConfig): HotkeyOverlayRow =
   let label =
@@ -124,6 +137,29 @@ proc rowForBinding(binding: KeyBindingConfig): HotkeyOverlayRow =
     else:
       binding.defaultCommandLabel()
   HotkeyOverlayRow(key: binding.prettyBinding(), label: label)
+
+proc importantRow(
+    bindings: seq[KeyBindingConfig], matches: seq[int], label: string
+): HotkeyOverlayRow =
+  ## Every key bound to one command, joined; a custom title wins the label.
+  var
+    shown: seq[int]
+    keys: seq[string]
+    titled = false
+  result.label = label
+  for idx in matches:
+    let binding = bindings[idx]
+    if binding.mirrorsShownBind(bindings, shown):
+      continue
+    shown.add(idx)
+    let key = binding.prettyBinding()
+    if key notin keys:
+      keys.add(key)
+    if not titled and
+        binding.hotkeyOverlayTitleKind == HotkeyOverlayTitleKind.HotkeyTitleCustom:
+      result.label = binding.hotkeyOverlayTitle
+      titled = true
+  result.key = keys.join(" or ")
 
 proc rowExists(rows: seq[HotkeyOverlayRow], row: HotkeyOverlayRow): bool =
   rows.anyIt(it.key == row.key and it.label == row.label)
@@ -135,19 +171,18 @@ proc addRow(rows: var seq[HotkeyOverlayRow], row: HotkeyOverlayRow) =
 proc hotkeyOverlayRows*(model: Model): seq[HotkeyOverlayRow] =
   let bindings = model.resolvedKeyBindings()
 
+  var covered: seq[int]
   for item in ImportantHotkeys:
-    let binding = bindings.findBindingForCommand(item.command)
-    if binding.isSome:
-      var row = binding.get().rowForBinding()
-      if binding.get().hotkeyOverlayTitleKind ==
-          HotkeyOverlayTitleKind.HotkeyTitleDefault:
-        row.label = item.label
-      result.addRow(row)
+    let matches = model.bindingsForCommand(bindings, item.command)
+    if matches.len > 0:
+      result.addRow(bindings.importantRow(matches, item.label))
+      covered.add(matches)
     elif not model.hotkeyOverlay.hideNotBound:
       result.addRow(HotkeyOverlayRow(key: "(not bound)", label: item.label))
 
-  for binding in bindings:
-    if binding.hotkeyOverlayTitleKind == HotkeyOverlayTitleKind.HotkeyTitleCustom:
+  for idx, binding in bindings:
+    if idx notin covered and
+        binding.hotkeyOverlayTitleKind == HotkeyOverlayTitleKind.HotkeyTitleCustom:
       result.addRow(binding.rowForBinding())
 
   for binding in bindings:

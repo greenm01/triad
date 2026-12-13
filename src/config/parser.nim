@@ -836,10 +836,7 @@ proc parseKeySequence*(value: string): seq[KeySpec] =
   for i, chord in chords:
     if chord.len == 0:
       result.add(
-        KeySpec(
-          error:
-            "empty key after \",\"; to bind the comma key, write \"Comma\""
-        )
+        KeySpec(error: "empty key after \",\"; to bind the comma key, write \"Comma\"")
       )
     else:
       result.add(parseKeySpec(chord))
@@ -1219,14 +1216,6 @@ proc parseBindingMode(value: string): BindingMode =
   of "recent": BindingMode.BindRecent
   else: BindingMode.BindAlways
 
-proc mirroredArrowKey(key: string): string =
-  case key.toLowerAscii()
-  of "h": "Left"
-  of "j": "Down"
-  of "k": "Up"
-  of "l": "Right"
-  else: ""
-
 proc sameKeySlot(a, b: KeyBindingConfig): bool =
   a.key.toLowerAscii() == b.key.toLowerAscii() and a.modifiers == b.modifiers and
     a.mode == b.mode and a.layoutScope == b.layoutScope
@@ -1408,11 +1397,11 @@ proc keyBindingFromNode(
 
 proc isHotkeyOverlayCommand(binding: KeyBindingConfig): bool =
   let id = binding.resolvedCommandId()
-  id.isSome and id.unsafeGet() in {
-    CommandId.ShowHotkeyOverlay,
-    CommandId.HideHotkeyOverlay,
-    CommandId.ToggleHotkeyOverlay,
-  }
+  id.isSome and
+    id.unsafeGet() in {
+      CommandId.ShowHotkeyOverlay, CommandId.HideHotkeyOverlay,
+      CommandId.ToggleHotkeyOverlay,
+    }
 
 proc hasHotkeyOverlayCommand(bindings: seq[KeyBindingConfig]): bool =
   for binding in bindings:
@@ -1738,7 +1727,8 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
   result.hotkeyOverlay.skipAtStartup = true
   result.hotkeyOverlay.position = HotkeyOverlayPosition.Top
   result.hotkeyOverlay.columns = 2
-  result.keySequence = KeySequenceConfig(timeoutMs: DefaultKeySequenceTimeoutMs, hint: true)
+  result.keySequence =
+    KeySequenceConfig(timeoutMs: DefaultKeySequenceTimeoutMs, hint: true)
   result.screenshot.directory = DefaultScreenshotDirectory
   result.screenshot.filenamePrefix = DefaultScreenshotFilenamePrefix
   result.screenshot.captureCommand = DefaultScreenshotCaptureCommand
@@ -2647,7 +2637,8 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
             elif child.name == "hint":
               result.keySequence.hint = child.args.len == 0 or child.args[0].kBool()
           except CatchableError as e:
-            warn "Ignoring invalid key-sequence field", field = child.name, error = e.msg
+            warn "Ignoring invalid key-sequence field",
+              field = child.name, error = e.msg
       elif node.name == "config-notification":
         for child in node.children:
           try:
@@ -2805,13 +2796,15 @@ proc locationText(span: KdlSpan): string =
     "an earlier line"
 
 proc bindMeaningProblem(
-    node: KdlNode, context: string, seen: var seq[(BindSlot, KdlSpan)],
-    defaultMode = "always", scope = "",
+    node: KdlNode,
+    context: string,
+    seen: var seq[(BindSlot, KdlSpan)],
+    defaultMode = "always",
+    scope = "",
 ): Problem =
   ## What a well-formed bind means: its key, modifiers, command and slot.
   ## Shape errors are validation.nim's job; nodes with them are skipped here.
-  if node.args.len != 2 or node.args[0].kind != KString or
-      node.args[1].kind != KString:
+  if node.args.len != 2 or node.args[0].kind != KString or node.args[1].kind != KString:
     return
   let text = node.args[0].kString()
   let command = node.args[1].kString()
@@ -2840,9 +2833,11 @@ proc bindMeaningProblem(
       if other.chords.len == slot.chords.len:
         return label & ": key already bound at " & span.locationText()
       if other.chords.len < slot.chords.len:
-        return label & ": \"" & other.text & "\" is bound at " & span.locationText() &
+        return
+          label & ": \"" & other.text & "\" is bound at " & span.locationText() &
           ", so it can't also start a key sequence"
-      return label & ": this key starts the sequence \"" & other.text & "\" at " &
+      return
+        label & ": this key starts the sequence \"" & other.text & "\" at " &
         span.locationText() & ", so it can't also be bound on its own"
     seen.add((slot, node.span))
     return
@@ -2868,7 +2863,8 @@ proc bindMeaningProblem(
   of "gesture-bind":
     if gestureDirectionValue(spec.key) == GestureBindingDirection.GestureNone:
       return label & ": unknown gesture \"" & spec.key & "\""
-    if node.props.hasKey("fingers") and node.props["fingers"].kind in {KInt, KInt8, KInt16, KInt32, KInt64} and
+    if node.props.hasKey("fingers") and
+        node.props["fingers"].kind in {KInt, KInt8, KInt16, KInt32, KInt64} and
         node.props["fingers"].kInt() notin 3 .. 4:
       return label & ".fingers: expected 3 or 4"
     let problem = command.bindCommandProblem()
@@ -2913,9 +2909,12 @@ proc bindingProblems*(doc: KdlDoc): seq[Problem] =
         let scope = canonicalLayoutScope(child.args[0].kString())
         if scope notin scopes:
           var message =
-            context & " \"" & scope & "\": " & unknownNameMessage("layout", scope, scopes)
+            context & " \"" & scope & "\": " &
+            unknownNameMessage("layout", scope, scopes)
           if scope.nearestName(scopes).len == 0:
-            message.add("; declare a Janet layout with janet { layout \"" & scope & "\" }")
+            message.add(
+              "; declare a Janet layout with janet { layout \"" & scope & "\" }"
+            )
           result.add(message.at(child))
         for j, scoped in child.children:
           if scoped.name != "bind":
@@ -2953,11 +2952,17 @@ proc failedLoad(issues: seq[ConfigIssue], paths: seq[string]): ConfigLoadResult 
   var lines: seq[string]
   for issue in issues:
     lines.add(issue.formatConfigIssue())
-  ConfigLoadResult(ok: false, issues: issues, configPaths: paths, error: lines.join("\n"))
+  ConfigLoadResult(
+    ok: false, issues: issues, configPaths: paths, error: lines.join("\n")
+  )
 
 proc parseErrorIssue(e: ref KdlParserError, path: string): ConfigIssue =
   let lines = e.msg.strip().splitLines()
-  var message = if lines.len > 0: lines[0] else: "invalid KDL"
+  var message =
+    if lines.len > 0:
+      lines[0]
+    else:
+      "invalid KDL"
   message.removePrefix("Error: ")
   for line in lines:
     if line.contains("=true") or line.contains("=false"):

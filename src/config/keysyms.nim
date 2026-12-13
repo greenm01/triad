@@ -3,42 +3,69 @@ import std/[options, strutils]
 const ShiftModifier* = 1'u32
 
 type
-  KeyName* {.pure.} = enum  ## Dense index; keysym values live in KeySyms.
-    Return, Escape, Tab, Backspace, Delete, Space, Slash, Question, Minus, Equal,
-    BracketLeft, BracketRight, Backslash, Semicolon, Apostrophe, Comma, Period, Grave,
-    Left, Up, Right, Down, PageUp, PageDown, Home, End, Print, Xf86AudioRaiseVolume,
-    Xf86AudioLowerVolume, Xf86AudioMute, Xf86MonitorBrightnessUp,
-    Xf86MonitorBrightnessDown, Xf86Display, Xf86PowerOff
+  KeyName* {.pure.} = enum ## Dense index; keysym values live in KeySyms.
+    Return
+    Escape
+    Tab
+    Backspace
+    Delete
+    Space
+    Slash
+    Question
+    Minus
+    Equal
+    BracketLeft
+    BracketRight
+    Backslash
+    Semicolon
+    Apostrophe
+    Comma
+    Period
+    Grave
+    Left
+    Up
+    Right
+    Down
+    PageUp
+    PageDown
+    Home
+    End
+    Print
+    Xf86AudioRaiseVolume
+    Xf86AudioLowerVolume
+    Xf86AudioMute
+    Xf86MonitorBrightnessUp
+    Xf86MonitorBrightnessDown
+    Xf86Display
+    Xf86PowerOff
 
-  KeySpec* = object  ## Carries the sym resolved by parseKeySpec.
+  KeySpec* = object ## Carries the sym resolved by parseKeySpec.
     key*: string
     modifiers*: uint32
     keySym*: uint32
-    error*: string  ## Non-empty when the spec names something Triad can't bind.
+    error*: string ## Non-empty when the spec names something Triad can't bind.
 
   KeySpelling = tuple[text: string, key: KeyName, canonical: bool]
 
 const
   KeySyms: array[KeyName, uint32] = [
-    0xff0d'u32, 0xff1b'u32, 0xff09'u32, 0xff08'u32, 0xffff'u32, 0x20'u32,
-    0x2f'u32, 0x3f'u32, 0x2d'u32, 0x3d'u32, 0x5b'u32, 0x5d'u32,
-    0x5c'u32, 0x3b'u32, 0x27'u32, 0x2c'u32, 0x2e'u32, 0x60'u32,
-    0xff51'u32, 0xff52'u32, 0xff53'u32, 0xff54'u32, 0xff55'u32, 0xff56'u32,
-    0xff50'u32, 0xff57'u32, 0xff61'u32, 0x1008ff13'u32, 0x1008ff11'u32,
-    0x1008ff12'u32, 0x1008ff02'u32, 0x1008ff03'u32, 0x1008ff59'u32, 0x1008ff2a'u32,
+    0xff0d'u32, 0xff1b'u32, 0xff09'u32, 0xff08'u32, 0xffff'u32, 0x20'u32, 0x2f'u32,
+    0x3f'u32, 0x2d'u32, 0x3d'u32, 0x5b'u32, 0x5d'u32, 0x5c'u32, 0x3b'u32, 0x27'u32,
+    0x2c'u32, 0x2e'u32, 0x60'u32, 0xff51'u32, 0xff52'u32, 0xff53'u32, 0xff54'u32,
+    0xff55'u32, 0xff56'u32, 0xff50'u32, 0xff57'u32, 0xff61'u32, 0x1008ff13'u32,
+    0x1008ff11'u32, 0x1008ff12'u32, 0x1008ff02'u32, 0x1008ff03'u32, 0x1008ff59'u32,
+    0x1008ff2a'u32,
   ]
 
   # Nonzero only where Shift changes the keysym.
   ShiftedSyms: array[KeyName, uint32] = [
-    0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0x3f'u32, 0'u32,
-    0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32,
-    0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32,
-    0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32,
-    0'u32, 0'u32,
+    0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0x3f'u32, 0'u32, 0'u32, 0'u32, 0'u32,
+    0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32,
+    0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32, 0'u32,
   ]
 
   # Canonical names and aliases share one table, sorted for one binary search.
-  KeySpellings: array[0..46, KeySpelling] = block:
+  KeySpellings: array[0 .. 46, KeySpelling] = block:
     var rows = [
       (text: "return", key: KeyName.Return, canonical: true),
       (text: "escape", key: KeyName.Escape, canonical: true),
@@ -70,8 +97,16 @@ const
       (text: "xf86audioraisevolume", key: KeyName.Xf86AudioRaiseVolume, canonical: true),
       (text: "xf86audiolowervolume", key: KeyName.Xf86AudioLowerVolume, canonical: true),
       (text: "xf86audiomute", key: KeyName.Xf86AudioMute, canonical: true),
-      (text: "xf86monbrightnessup", key: KeyName.Xf86MonitorBrightnessUp, canonical: true),
-      (text: "xf86monbrightnessdown", key: KeyName.Xf86MonitorBrightnessDown, canonical: true),
+      (
+        text: "xf86monbrightnessup",
+        key: KeyName.Xf86MonitorBrightnessUp,
+        canonical: true,
+      ),
+      (
+        text: "xf86monbrightnessdown",
+        key: KeyName.Xf86MonitorBrightnessDown,
+        canonical: true,
+      ),
       (text: "xf86display", key: KeyName.Xf86Display, canonical: true),
       (text: "xf86poweroff", key: KeyName.Xf86PowerOff, canonical: true),
       (text: "enter", key: KeyName.Return, canonical: false),
@@ -189,3 +224,12 @@ proc knownKeyNames*(): seq[string] =
     "KP_Subtract", "XF86AudioPlay", "XF86AudioNext", "XF86AudioPrev",
   ]:
     result.add(name)
+
+proc mirroredArrowKey*(key: string): string =
+  ## The arrow key that mirror-hjkl-arrows binds for h/j/k/l, else "".
+  case key.toLowerAscii()
+  of "h": "Left"
+  of "j": "Down"
+  of "k": "Up"
+  of "l": "Right"
+  else: ""

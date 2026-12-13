@@ -153,10 +153,7 @@ suite "Core Runtime Logic: smoke":
         it.jsonPayload.contains("KeyboardLayoutSwitched")
     )
     let sameIndex = model.updateModel(
-      Msg(
-        kind: MsgKind.CmdSwitchKeyboardLayout,
-        keyboardLayoutIndex: 1,
-      )
+      Msg(kind: MsgKind.CmdSwitchKeyboardLayout, keyboardLayoutIndex: 1)
     )
     check sameIndex.anyIt(
       it.kind == EffectKind.EffSetKeyboardLayout and it.keyboardLayoutIndex == 1
@@ -363,28 +360,23 @@ suite "Core Runtime Logic: smoke":
     var model = initRuntimeStateFromConfig(
       Config(
         hotkeyOverlay: HotkeyOverlayConfig(hideNotBound: true),
-        keyBindings:
-          @[
-            KeyBindingConfig(
-              key: "Slash",
-              modifiers: 65'u32,
-              command: "toggle-hotkey-overlay",
-              hotkeyOverlayTitleKind: HotkeyOverlayTitleKind.HotkeyTitleCustom,
-              hotkeyOverlayTitle: "Show Important Hotkeys",
-            ),
-            KeyBindingConfig(
-              key: "q",
-              modifiers: 64'u32,
-              command: "close-window",
-              hotkeyOverlayTitleKind: HotkeyOverlayTitleKind.HotkeyTitleHidden,
-            ),
-            KeyBindingConfig(
-              key: "Return", modifiers: 64'u32, command: "spawn-terminal"
-            ),
-            KeyBindingConfig(
-              key: "f", modifiers: 64'u32, command: "toggle-fullscreen"
-            ),
-          ],
+        keyBindings: @[
+          KeyBindingConfig(
+            key: "Slash",
+            modifiers: 65'u32,
+            command: "toggle-hotkey-overlay",
+            hotkeyOverlayTitleKind: HotkeyOverlayTitleKind.HotkeyTitleCustom,
+            hotkeyOverlayTitle: "Show Important Hotkeys",
+          ),
+          KeyBindingConfig(
+            key: "q",
+            modifiers: 64'u32,
+            command: "close-window",
+            hotkeyOverlayTitleKind: HotkeyOverlayTitleKind.HotkeyTitleHidden,
+          ),
+          KeyBindingConfig(key: "Return", modifiers: 64'u32, command: "spawn-terminal"),
+          KeyBindingConfig(key: "f", modifiers: 64'u32, command: "toggle-fullscreen"),
+        ],
       )
     ).model
     let rows = model.hotkeyOverlayRows()
@@ -394,7 +386,40 @@ suite "Core Runtime Logic: smoke":
     )
     check not rows.anyIt(it.label == "Close Focused Window")
     check rows.anyIt(it.key == "Super + Enter" and it.label == "Open Terminal")
-    check rows.anyIt(
-      it.key == "Super + F" and it.label == "Fullscreen Window"
-    )
+    check rows.anyIt(it.key == "Super + F" and it.label == "Fullscreen Window")
     check not rows.anyIt(it.key == "(not bound)")
+
+  test "Hotkey overlay rows list every key bound to a command":
+    var model = initRuntimeStateFromConfig(
+      Config(
+        hotkeyOverlay: HotkeyOverlayConfig(hideNotBound: true),
+        keyBindings: @[
+          KeyBindingConfig(
+            key: "Delete",
+            modifiers: 12'u32,
+            command: "exit-session",
+            hotkeyOverlayTitleKind: HotkeyOverlayTitleKind.HotkeyTitleCustom,
+            hotkeyOverlayTitle: "Exit Triad",
+          ),
+          KeyBindingConfig(key: "BackSpace", modifiers: 12'u32, command: "exit-session"),
+          KeyBindingConfig(key: "t", modifiers: 64'u32, command: "toggle-floating"),
+          KeyBindingConfig(key: "t", modifiers: 65'u32, command: "toggle-floating"),
+          KeyBindingConfig(key: "h", modifiers: 64'u32, command: "focus-left"),
+          KeyBindingConfig(
+            key: "h", command: "focus-left", mode: BindingMode.BindOverview
+          ),
+          KeyBindingConfig(key: "Left", modifiers: 64'u32, command: "focus-left"),
+        ],
+      )
+    ).model
+    let rows = model.hotkeyOverlayRows()
+
+    check rows.anyIt(
+      it.key == "Super + T or Super + Shift + T" and it.label == "Toggle Floating"
+    )
+    check rows.anyIt(it.key == "Super + H" and it.label == "Focus Left")
+    check rows.anyIt(
+      it.key == "Ctrl + Alt + Delete or Ctrl + Alt + BackSpace" and
+        it.label == "Exit Triad"
+    )
+    check rows.countIt(it.label == "Exit Triad") == 1

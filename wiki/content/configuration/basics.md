@@ -202,7 +202,8 @@ Cycle through recently used windows with native previews.
 | `highlight` | `Block` | Configure `active-color`, `urgent-color`, `padding`, and `corner-radius`. |
 | `previews` | `Block` | Configure `max-height` (Pixels) and `max-scale` (0.01..1.0). |
 
-**Hotkey overlay.** A live guide to your current bindings.
+**Hotkey overlay.** A live guide to your current bindings. A command bound to
+several keys lists each one.
 
 | Setting | Format | Description |
 |---|---|---|
