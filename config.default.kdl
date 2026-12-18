@@ -268,6 +268,20 @@ bindings {
     // bind "Alt+Print" "screenshot-window"
     // bind "Super+Print" "screenshot --clipboard-only"
 
+    // Media keys (requires wpctl, brightnessctl, playerctl). A key whose tool
+    // is missing does nothing. Volume and brightness also work while locked.
+    bind "XF86AudioRaiseVolume" "spawn wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" allow-inhibiting=#false while-locked=#true
+    bind "XF86AudioLowerVolume" "spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" allow-inhibiting=#false while-locked=#true
+    bind "XF86AudioMute" "spawn wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" allow-inhibiting=#false while-locked=#true
+    bind "XF86AudioMicMute" "spawn wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle" allow-inhibiting=#false while-locked=#true
+    bind "XF86MonBrightnessUp" "spawn brightnessctl set 5%+" allow-inhibiting=#false while-locked=#true
+    bind "XF86MonBrightnessDown" "spawn brightnessctl set 5%-" allow-inhibiting=#false while-locked=#true
+    bind "XF86AudioPlay" "spawn playerctl play-pause" allow-inhibiting=#false
+    bind "XF86AudioStop" "spawn playerctl stop" allow-inhibiting=#false
+    bind "XF86AudioNext" "spawn playerctl next" allow-inhibiting=#false
+    bind "XF86AudioPrev" "spawn playerctl previous" allow-inhibiting=#false
+    bind "XF86ScreenSaver" "lock-session" allow-inhibiting=#false
+
     // Focus. Arrow keys mirror h/j/k/l via mirror-hjkl-arrows.
     bind "Super+h" "focus-left"
     bind "Super+j" "focus-down"
