@@ -253,36 +253,31 @@ suite "Layout Algorithm Math":
       windows[id] = ProjectedWindow(id: id, heightProportion: 1.0)
 
     discard layoutScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow", "fit-group"
     )
     check tag.targetViewportXOffset == 0.0'f32
 
     tag.focusedWindow = 103
     discard layoutScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow", "fit-group"
     )
     check tag.targetViewportXOffset == 480.0'f32
 
     tag.focusedWindow = 104
     discard layoutScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow", "fit-group"
     )
     check tag.targetViewportXOffset == 970.0'f32
 
     tag.focusedWindow = 105
     discard layoutScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow", "fit-group"
     )
     check tag.targetViewportXOffset == 1460.0'f32
 
     tag.focusedWindow = 103
     discard layoutScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow", "fit-group"
     )
     check tag.targetViewportXOffset == 970.0'f32
 
@@ -296,17 +291,37 @@ suite "Layout Algorithm Math":
       windows[id] = ProjectedWindow(id: id, heightProportion: 1.0)
 
     discard layoutScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "always",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "always", "fit-group"
     )
-    check tag.targetViewportXOffset < 0.0'f32
+    check tag.targetViewportXOffset == -15.0'f32
 
     tag.focusedWindow = 104
     discard layoutScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "always",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "always", "fit-group"
     )
-    check tag.targetViewportXOffset > 0.0'f32
+    check tag.targetViewportXOffset == 308.0'f32
+
+  test "fit-group regrows the group when a panel in it closes":
+    var tag =
+      ProjectedTag(tagId: 1, layoutMode: LayoutMode.Scroller, focusedWindow: 104)
+    for id in 101'u32 .. 104'u32:
+      tag.columns.add(ProjectedColumn(windows: @[id], widthProportion: 0.33))
+    var windows = initTable[ProjectionWindowId, ProjectedWindow]()
+    for id in 101'u32 .. 104'u32:
+      windows[id] = ProjectedWindow(id: id, heightProportion: 1.0)
+
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "always", "fit-group"
+    )
+    check tag.targetViewportXOffset == 308.0'f32
+
+    # 104 closes. 102 and 103 are still whole, and 101 now fits beside them.
+    tag.columns.setLen(3)
+    tag.focusedWindow = 103
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "always", "fit-group"
+    )
+    check tag.targetViewportXOffset == -15.0'f32
 
   test "vertical scroller fit-group slides whole rows and centers them":
     var tag = ProjectedTag(
@@ -319,16 +334,14 @@ suite "Layout Algorithm Math":
       windows[id] = ProjectedWindow(id: id, widthProportion: 1.0)
 
     discard layoutVerticalScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "always",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "always", "fit-group"
     )
     let firstOffset = tag.targetViewportYOffset
     check firstOffset == 0.0'f32
 
     tag.focusedWindow = 103
     discard layoutVerticalScroller(
-      tag, windows, screen, outerGap, innerGap, false, false, "always",
-      "fit-group",
+      tag, windows, screen, outerGap, innerGap, false, false, "always", "fit-group"
     )
     check tag.targetViewportYOffset == 510.0'f32
 

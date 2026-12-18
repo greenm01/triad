@@ -57,16 +57,10 @@ proc runtimeWorkspaceCount*(count: uint32): uint32 =
     min(count, MaxWorkspaceCount)
 
 proc runtimeCenteringPolicy*(value: string): string =
-  if value in ["never", "always", "on-overflow"]:
-    value
-  else:
-    "never"
+  if value in ["never", "always", "on-overflow"]: value else: "never"
 
 proc runtimeCenteringTarget*(value: string): string =
-  if value in ["focused-panel", "fit-group"]:
-    value
-  else:
-    DefaultCenteringTarget
+  if value in ["focused-panel", "fit-group"]: value else: DefaultCenteringTarget
 
 proc runtimeFrameRate*(value: int32): int32 =
   if value <= 0:

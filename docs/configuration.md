@@ -160,8 +160,8 @@ Control window geometry.
 | `centering-policy` | `"never"`, `"always"`, `"on-overflow"` | When scroller centering moves the viewport. |
 | `centering-target` | `"focused-panel"`, `"fit-group"` | What scroller centering places in the middle. `"fit-group"` centers the maximal run of whole panels that fits without clipping and advances that run one panel at a time as focus moves. |
 | `center-focused-column` | Compatibility alias | Niri-compatible alias for `centering-policy`; use that instead. |
-| `scroller-focus-center` | Compatibility alias | Mango-compatible alias for `centering-policy "always"`; use that instead. |
-| `scroller-prefer-center` | Compatibility alias | Mango-compatible alias for `centering-policy "on-overflow"`; use that instead. |
+| `scroller-focus-center` | `Bool` | Mango-compatible. `#true` acts as `centering-policy "always"`; `#false` leaves the policy alone. Use `centering-policy` instead. |
+| `scroller-prefer-center` | `Bool` | Mango-compatible. `#true` acts as `centering-policy "on-overflow"`; `#false` leaves the policy alone. Use `centering-policy` instead. |
 | `border` | `Block` | Global `width`, `active-color`, and `inactive-color`. |
 | `smart-gaps` | `Bool` | Remove gaps when only one window is visible. |
 | `layout-cycle` | `List` | Layout IDs to rotate through. |

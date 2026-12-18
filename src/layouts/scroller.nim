@@ -187,9 +187,7 @@ proc edgeInstructions(
 
 type FittedPanelsWindow = tuple[first, last: int]
 
-proc fittedPanelSpan(
-    positions, extents: seq[int32], first, last: int
-): int32 =
+proc fittedPanelSpan(positions, extents: seq[int32], first, last: int): int32 =
   positions[last] + extents[last] - positions[first]
 
 proc previousFittedWindow(
@@ -207,50 +205,53 @@ proc previousFittedWindow(
         result.first = i
       result.last = i
 
+proc growForward(
+    window: var FittedPanelsWindow, positions, extents: seq[int32], usable: int32
+) =
+  while window.last + 1 < positions.len and
+      fittedPanelSpan(positions, extents, window.first, window.last + 1) <= usable:
+    inc window.last
+
+proc growBackward(
+    window: var FittedPanelsWindow, positions, extents: seq[int32], usable: int32
+) =
+  while window.first > 0 and
+      fittedPanelSpan(positions, extents, window.first - 1, window.last) <= usable:
+    dec window.first
+
 proc fittedPanelsWindow(
     positions, extents: seq[int32],
     usable: int32,
     focusedIdx: int,
     previousOffset: int32,
 ): FittedPanelsWindow =
+  ## Starts from the panels the previous offset showed whole, slides that run
+  ## one panel at a time until it holds the focused panel, then grows it while
+  ## neighbors still fit. Growing also repairs a run that a closed or resized
+  ## panel left short.
   if focusedIdx < 0 or focusedIdx >= positions.len:
     return (0, -1)
-  let previous =
-    previousFittedWindow(positions, extents, usable, previousOffset)
+  result = (focusedIdx, focusedIdx)
+  let previous = previousFittedWindow(positions, extents, usable, previousOffset)
   if previous.found:
-    if focusedIdx >= previous.first and focusedIdx <= previous.last:
-      return (previous.first, previous.last)
-    var first = previous.first
-    var last = previous.last
-    if focusedIdx > last:
-      while last < focusedIdx:
-        inc last
-        while first < last and
-            fittedPanelSpan(positions, extents, first, last) > usable:
-          inc first
-      while last + 1 < positions.len and
-          fittedPanelSpan(positions, extents, first, last + 1) <= usable:
-        inc last
-      return (first, last)
-    while first > focusedIdx:
-      dec first
-      while last > first and
-          fittedPanelSpan(positions, extents, first, last) > usable:
-        dec last
-    while first > 0 and
-        fittedPanelSpan(positions, extents, first - 1, last) <= usable:
-      dec first
-    return (first, last)
-
-  var first = focusedIdx
-  var last = focusedIdx
-  while last + 1 < positions.len and
-      fittedPanelSpan(positions, extents, first, last + 1) <= usable:
-    inc last
-  while first > 0 and
-      fittedPanelSpan(positions, extents, first - 1, last) <= usable:
-    dec first
-  (first, last)
+    result = (previous.first, previous.last)
+  let movedBackward = focusedIdx < result.first
+  while result.last < focusedIdx:
+    inc result.last
+    while result.first < result.last and
+        fittedPanelSpan(positions, extents, result.first, result.last) > usable:
+      inc result.first
+  while result.first > focusedIdx:
+    dec result.first
+    while result.last > result.first and
+        fittedPanelSpan(positions, extents, result.first, result.last) > usable:
+      dec result.last
+  if movedBackward:
+    result.growBackward(positions, extents, usable)
+    result.growForward(positions, extents, usable)
+  else:
+    result.growForward(positions, extents, usable)
+    result.growBackward(positions, extents, usable)
 
 proc fittedPanelsOffset(
     positions, extents: seq[int32],
@@ -260,15 +261,26 @@ proc fittedPanelsOffset(
 ): int32 =
   if focusedIdx < 0 or focusedIdx >= positions.len:
     return previousOffset
-  let window = fittedPanelsWindow(
-    positions, extents, usable, focusedIdx, previousOffset
-  )
+  let window =
+    fittedPanelsWindow(positions, extents, usable, focusedIdx, previousOffset)
   let span = fittedPanelSpan(positions, extents, window.first, window.last)
   let left = positions[window.first]
   if span < usable:
     left - ((usable - span) div 2)
   else:
     left
+
+proc centeredOffset(
+    positions, extents: seq[int32],
+    usable: int32,
+    focusedIdx: int,
+    previousOffset, focusedPanelOffset: int32,
+    centeringTarget: string,
+): float32 =
+  if centeringTarget == "fit-group":
+    float32(fittedPanelsOffset(positions, extents, usable, focusedIdx, previousOffset))
+  else:
+    float32(focusedPanelOffset)
 
 proc layoutScroller*(
     tag: var ProjectedTag,
@@ -399,29 +411,29 @@ proc layoutScroller*(
       # Keep a focused screen-sized column lined up with the screen edges.
       tag.targetViewportXOffset = float32(safeOuterGap + virtualX[focusedColIdx])
     elif focusCenter or centeringPolicy == "always":
-      if centeringTarget == "fit-group":
-        tag.targetViewportXOffset = float32(
-          fittedPanelsOffset(
-            virtualX, extentsX, usableWidth, focusedColIdx,
-            int32(tag.targetViewportXOffset),
-          )
-        )
-      else:
-        tag.targetViewportXOffset = float32(colCenterX - screenCenterX)
+      tag.targetViewportXOffset = centeredOffset(
+        virtualX,
+        extentsX,
+        usableWidth,
+        focusedColIdx,
+        int32(tag.targetViewportXOffset),
+        colCenterX - screenCenterX,
+        centeringTarget,
+      )
     elif preferCenter or centeringPolicy == "on-overflow":
       # Only center if the column is out of view
       let colLeft = virtualX[focusedColIdx] - int32(tag.targetViewportXOffset)
       let colRight = colLeft + colWidth
       if colLeft < 0 or colRight > usableWidth:
-        if centeringTarget == "fit-group":
-          tag.targetViewportXOffset = float32(
-            fittedPanelsOffset(
-              virtualX, extentsX, usableWidth, focusedColIdx,
-              int32(tag.targetViewportXOffset),
-            )
-          )
-        else:
-          tag.targetViewportXOffset = float32(colCenterX - screenCenterX)
+        tag.targetViewportXOffset = centeredOffset(
+          virtualX,
+          extentsX,
+          usableWidth,
+          focusedColIdx,
+          int32(tag.targetViewportXOffset),
+          colCenterX - screenCenterX,
+          centeringTarget,
+        )
 
   # Use current offset for rendering (interpolated in update.nim)
   let renderOffset = tag.currentViewportXOffset
@@ -632,28 +644,28 @@ proc layoutVerticalScroller*(
       # Keep a focused screen-sized row lined up with the screen edges.
       tag.targetViewportYOffset = float32(safeOuterGap + virtualY[focusedColIdx])
     elif focusCenter or centeringPolicy == "always":
-      if centeringTarget == "fit-group":
-        tag.targetViewportYOffset = float32(
-          fittedPanelsOffset(
-            virtualY, extentsY, usableHeight, focusedColIdx,
-            int32(tag.targetViewportYOffset),
-          )
-        )
-      else:
-        tag.targetViewportYOffset = float32(colCenterY - screenCenterY)
+      tag.targetViewportYOffset = centeredOffset(
+        virtualY,
+        extentsY,
+        usableHeight,
+        focusedColIdx,
+        int32(tag.targetViewportYOffset),
+        colCenterY - screenCenterY,
+        centeringTarget,
+      )
     elif preferCenter or centeringPolicy == "on-overflow":
       let colTop = virtualY[focusedColIdx] - int32(tag.targetViewportYOffset)
       let colBottom = colTop + colHeight
       if colTop < 0 or colBottom > usableHeight:
-        if centeringTarget == "fit-group":
-          tag.targetViewportYOffset = float32(
-            fittedPanelsOffset(
-              virtualY, extentsY, usableHeight, focusedColIdx,
-              int32(tag.targetViewportYOffset),
-            )
-          )
-        else:
-          tag.targetViewportYOffset = float32(colCenterY - screenCenterY)
+        tag.targetViewportYOffset = centeredOffset(
+          virtualY,
+          extentsY,
+          usableHeight,
+          focusedColIdx,
+          int32(tag.targetViewportYOffset),
+          colCenterY - screenCenterY,
+          centeringTarget,
+        )
 
   # Use current offset for rendering
   let renderOffset = tag.currentViewportYOffset
