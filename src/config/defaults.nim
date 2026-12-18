@@ -9,7 +9,8 @@ const FallbackConfigContent* = """// Triad Configuration (KDL 2.0)
 
 layout {
     gaps 16
-    center-focused-column "on-overflow"
+    centering-policy "on-overflow"
+    centering-target "focused-panel"
     default-column-width { proportion 0.5; }
     default-window-width { proportion 0.5; }
     default-window-height { proportion 1.0; }

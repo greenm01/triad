@@ -358,7 +358,7 @@ suite "Core Runtime Logic: restore identity":
         layout: LayoutConfig(
           gaps: 10,
           defaultColumnWidth: 0.7,
-          centerFocusedColumn: "always",
+          centeringPolicy: "always",
           enableAnimations: true,
           animationSpeed: 0.5,
         ),

@@ -58,7 +58,7 @@ Paths are relative to the including file. Use `~/` for your home directory.
 
 Triad configuration uses clear, descriptive names:
 
-*   **Descriptive:** `center-focused-column` instead of `cfc`.
+*   **Descriptive:** `centering-policy` instead of `cfc`.
 *   **Verbose:** `split-ratio` instead of `mfact`.
 *   **Positive:** `open-floating` instead of `isfloating`.
 *   **Action-oriented:** Verbs for commands (e.g., `maximize-column`, `move-window-left`).
@@ -124,9 +124,11 @@ Control window geometry and behavior.
 | Setting | Format | Description |
 | :--- | :--- | :--- |
 | `gaps` | `Pixels` | Gaps around windows (0..512). |
-| `center-focused-column`| `"never"`, `"always"`, `"on-overflow"` | How to position the active scroller column. |
-| `scroller-focus-center`| `Bool` | Keeps focus at screen center while scrolling. |
-| `scroller-prefer-center`| `Bool` | Attempts to center columns even when not focused. |
+| `centering-policy` | `"never"`, `"always"`, `"on-overflow"` | When scroller centering moves the viewport. |
+| `centering-target` | `"focused-panel"`, `"fit-group"` | What scroller centering places in the middle. `"fit-group"` centers the maximal run of whole panels that fits without clipping and advances that run one panel at a time as focus moves. |
+| `center-focused-column` | Compatibility alias | Niri-compatible alias for `centering-policy`; use that instead. |
+| `scroller-focus-center` | `Bool` | Mango-compatible. `#true` acts as `centering-policy "always"`; `#false` leaves the policy alone. Use `centering-policy` instead. |
+| `scroller-prefer-center` | `Bool` | Mango-compatible. `#true` acts as `centering-policy "on-overflow"`; `#false` leaves the policy alone. Use `centering-policy` instead. |
 | `scroller-proportion-presets` | `Float...` | Presets for `switch-proportion-preset` (0.05..1.0). |
 | `default-column-width` | `Block` | Default width for new columns. |
 | `default-window-width` | `Block` | Default width for new windows. |
@@ -147,7 +149,7 @@ Native `i3` layouts support i3-style container modes. The default bindings scope
 ```kdl
 layout {
   gaps 16
-  center-focused-column "on-overflow"
+  centering-policy "on-overflow"
   default-column-width { proportion 0.5; }
   
   border {

@@ -41,7 +41,8 @@ type
 
   LayoutConfig* = object
     gaps*: int32
-    centerFocusedColumn*: string
+    centeringPolicy*: string
+    centeringTarget*: string
     defaultColumnWidth*: float32
     defaultWindowWidth*: float32
     defaultWindowHeight*: float32

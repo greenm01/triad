@@ -421,7 +421,7 @@ suite "Core Runtime Logic: presentation overview":
         layout: LayoutConfig(
           gaps: 10,
           defaultColumnWidth: 0.7,
-          centerFocusedColumn: "always",
+          centeringPolicy: "always",
           enableAnimations: true,
           animationSpeed: 0.5,
         ),
@@ -575,7 +575,7 @@ suite "Core Runtime Logic: presentation overview":
         layout: LayoutConfig(
           gaps: 10,
           defaultColumnWidth: 0.7,
-          centerFocusedColumn: "always",
+          centeringPolicy: "always",
           enableAnimations: true,
           animationSpeed: 0.5,
         ),
@@ -615,7 +615,7 @@ suite "Core Runtime Logic: presentation overview":
         layout: LayoutConfig(
           gaps: 10,
           defaultColumnWidth: 0.7,
-          centerFocusedColumn: "always",
+          centeringPolicy: "always",
           enableAnimations: true,
           animationSpeed: 0.5,
         ),

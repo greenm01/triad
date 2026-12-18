@@ -305,8 +305,8 @@ proc applyConfig*(model: var Model, config: Config) =
   model.scrollerFocusCenter = config.layout.scrollerFocusCenter
   model.scrollerPreferCenter = config.layout.scrollerPreferCenter
   model.innerGaps = model.outerGaps div 2
-  model.centerFocusedColumn =
-    runtimeCenterFocusedColumn(config.layout.centerFocusedColumn)
+  model.centeringPolicy = runtimeCenteringPolicy(config.layout.centeringPolicy)
+  model.centeringTarget = runtimeCenteringTarget(config.layout.centeringTarget)
   model.defaultColumnWidth = configClampF32(config.layout.defaultColumnWidth, 0.05, 1.0)
   model.scrollerProportionPresets =
     normalizedProportionPresets(config.layout.scrollerProportionPresets)

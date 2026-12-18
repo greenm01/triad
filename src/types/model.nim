@@ -640,7 +640,8 @@ type
     overviewScrollOffset*: float32
     scrollerFocusCenter*: bool
     scrollerPreferCenter*: bool
-    centerFocusedColumn*: string
+    centeringPolicy*: string
+    centeringTarget*: string
     defaultColumnWidth*: float32
     scrollerProportionPresets*: seq[float32]
     defaultWindowWidth*: float32

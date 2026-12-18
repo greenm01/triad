@@ -9,7 +9,8 @@ const
   DefaultFrameTabActiveUnfocusedLineColor* = 0x62a8ffff'u32
   DefaultFrameEmptyBackgroundColor* = 0x00000001'u32
   DefaultGaps* = 16'i32
-  DefaultCenterFocusedColumn* = "on-overflow"
+  DefaultCenteringPolicy* = "on-overflow"
+  DefaultCenteringTarget* = "focused-panel"
   DefaultColumnWidth* = 0.5'f32
   DefaultScrollerProportionPresetSmall* = 0.33'f32
   DefaultScrollerProportionPresetMedium* = 0.5'f32

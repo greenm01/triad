@@ -57,7 +57,7 @@ proc cameraModel*(): Model =
         defaultColumnWidth: 0.7,
         defaultWindowWidth: 0.5,
         defaultWindowHeight: 1.0,
-        centerFocusedColumn: "always",
+        centeringPolicy: "always",
         enableAnimations: true,
         animationSpeed: 0.5,
       ),
