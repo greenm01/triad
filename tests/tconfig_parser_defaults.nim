@@ -17,7 +17,8 @@ theme {
 }
 layout {
   gaps 32
-  center-focused-column "always"
+  centering-policy "always"
+  centering-target "fit-group"
   default-column-width { proportion 0.7 }
   default-window-width { proportion 0.8 }
   default-window-height { proportion 0.9 }
@@ -326,7 +327,8 @@ switch-events {
     check config.layout.frameTabs.activeLineColor == 0x0a0b0cff'u32
     check config.layout.frameTabs.activeUnfocusedLineColor == 0x0d0e0fff'u32
     check config.layout.frameTabs.emptyBackgroundColor == 0x11121340'u32
-    check config.layout.centerFocusedColumn == "always"
+    check config.layout.centeringPolicy == "always"
+    check config.layout.centeringTarget == "fit-group"
     check config.layout.scrollerProportionPresets ==
       @[1.0'f32, 0.25'f32, 0.5'f32, 0.5'f32]
     check config.layout.animationSnapThreshold == 2.5'f32
@@ -1119,7 +1121,7 @@ bindings {
       Config(
         layout: LayoutConfig(
           gaps: -9,
-          centerFocusedColumn: "sideways",
+          centeringPolicy: "sideways",
           defaultColumnWidth: 4.0,
           scrollerProportionPresets: @[2.0'f32, 0.5'f32, 0.5'f32, 0.0'f32],
           defaultWindowWidth: -1.0,
@@ -1150,7 +1152,7 @@ bindings {
     )
 
     check model.outerGaps == 0
-    check model.centerFocusedColumn == "never"
+    check model.centeringPolicy == "never"
     check model.defaultColumnWidth == 1.0'f32
     check model.scrollerProportionPresets == @[0.05'f32, 0.5'f32, 1.0'f32]
     check model.defaultWindowWidth == 0.05'f32
@@ -1347,6 +1349,35 @@ theme {
     check alphaConfig.layout.focusedBorderColor == 0x44556680'u32
     check not invalidConfig.theme.accentColorSet
     check invalidConfig.layout.focusedBorderColor == DefaultFocusedBorderColor
+
+  test "Centering policy and fit-group target parse from layout options":
+    let config = loadConfigNodes(
+      parseKdl(
+        """
+layout {
+  centering-policy "always"
+  centering-target "fit-group"
+}
+"""
+      )
+    )
+    let legacyConfig = loadConfigNodes(
+      parseKdl(
+        """
+layout {
+  center-focused-column "on-overflow"
+}
+"""
+      )
+    )
+
+    check config.layout.centeringPolicy == "always"
+    check config.layout.centeringTarget == "fit-group"
+    check legacyConfig.layout.centeringPolicy == "on-overflow"
+    var model = Model()
+    model.applyConfig(config)
+    check model.centeringPolicy == "always"
+    check model.centeringTarget == "fit-group"
 
   test "Invalid explicit active colors do not block theme accent":
     let config = loadConfigNodes(

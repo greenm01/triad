@@ -38,7 +38,7 @@ suite "KDL Configuration Parser: loading reload":
     let config = Config(
       layout: LayoutConfig(
         gaps: 24,
-        centerFocusedColumn: "on-overflow",
+        centeringPolicy: "on-overflow",
         defaultColumnWidth: 0.66,
         defaultWindowWidth: 0.77,
         defaultWindowHeight: 0.88,

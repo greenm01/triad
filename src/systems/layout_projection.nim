@@ -390,19 +390,20 @@ proc layoutForTag(
     screen: rv.Rect,
     outerGap, innerGap: int32,
     focusCenter, preferCenter: bool,
-    centerMode: string,
+    centeringPolicy: string,
+    centeringTarget = "focused-panel",
     screenSizedColumns = true,
 ): seq[rv.RenderInstruction] =
   case tag.layoutMode
   of rv.LayoutMode.Scroller:
     result = layoutScroller(
-      tag, windows, screen, outerGap, innerGap, focusCenter, preferCenter, centerMode,
-      screenSizedColumns,
+      tag, windows, screen, outerGap, innerGap, focusCenter, preferCenter,
+      centeringPolicy, centeringTarget, screenSizedColumns,
     )
   of rv.LayoutMode.VerticalScroller:
     result = layoutVerticalScroller(
-      tag, windows, screen, outerGap, innerGap, focusCenter, preferCenter, centerMode,
-      screenSizedColumns,
+      tag, windows, screen, outerGap, innerGap, focusCenter, preferCenter,
+      centeringPolicy, centeringTarget, screenSizedColumns,
     )
   else:
     let safeOuterGap = max(0'i32, outerGap)
@@ -986,7 +987,8 @@ proc scrollerLayoutInstructionsForTag*(
     currentInnerGap,
     retargetViewport and model.scrollerFocusCenter,
     retargetViewport and model.scrollerPreferCenter,
-    if retargetViewport: model.centerFocusedColumn else: "never",
+    if retargetViewport: model.centeringPolicy else: "never",
+    model.centeringTarget,
   )
   tagForLayout.applyLayoutViewportOffset(result)
 
@@ -1059,7 +1061,8 @@ proc activeFocusLayoutInstructions*(model: Model): seq[rv.RenderInstruction] =
         currentInnerGap,
         retargetViewport and model.scrollerFocusCenter,
         retargetViewport and model.scrollerPreferCenter,
-        if retargetViewport: model.centerFocusedColumn else: "never",
+        if retargetViewport: model.centeringPolicy else: "never",
+        model.centeringTarget,
       )
       tagForLayout.applyLayoutViewportOffset(result)
 
@@ -1384,7 +1387,8 @@ proc projectNormalTag(
       currentInnerGap,
       retargetViewport and model.scrollerFocusCenter,
       retargetViewport and model.scrollerPreferCenter,
-      if retargetViewport: model.centerFocusedColumn else: "never",
+      if retargetViewport: model.centeringPolicy else: "never",
+      model.centeringTarget,
     )
     tagForLayout.applyLayoutViewportOffset(result.instructions)
 
@@ -1540,7 +1544,8 @@ proc overviewTagLayout(
     model.innerGaps,
     retargetViewport and model.scrollerFocusCenter,
     retargetViewport and model.scrollerPreferCenter,
-    if retargetViewport: model.centerFocusedColumn else: "never",
+    if retargetViewport: model.centeringPolicy else: "never",
+    model.centeringTarget,
     screenSizedColumns = false,
   )
   result.tag.applyLayoutViewportOffset(result.instructions)

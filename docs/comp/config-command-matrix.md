@@ -122,7 +122,7 @@ protocol-dependent or tracked in the feature matrix below.
 | Layouts | Master count | `incnmaster`, `default_nmaster`, `nmaster` | WM policy | `master-count`, `adjust-master-count`, `layout.master.count` | X | |
 | Layouts | Master ratio | `setmfact`, `default_mfact`, `mfact` | WM policy | `master-ratio`, `adjust-master-ratio`, `layout.master.split-ratio` | X | |
 | Layouts | Scroller width/proportion | `set_proportion`, `scroller_default_proportion` | WM policy | `set-column-width`, `resize-width`, `default-column-width`, `scroller-proportion`, `scroller-single-proportion` | X | Triad uses column/window width proportions; scroller rule proportions apply at new-window placement time. |
-| Layouts | Scroller focus centering | `scroller_focus_center`, `scroller_prefer_center` | WM policy | `scroller-focus-center`, `scroller-prefer-center` | X | |
+| Layouts | Scroller focus centering | `scroller_focus_center`, `scroller_prefer_center` | WM policy | `centering-policy`, `centering-target`; aliases `scroller-focus-center`, `scroller-prefer-center` | X | Mango-compatible booleans map to `centering-policy` values. |
 | Layouts | Proportion presets | `scroller_proportion_preset`, `switch_proportion_preset` | WM policy | `scroller-proportion-presets`, `switch-proportion-preset` | X | Triad cycles focused horizontal or vertical scroller columns through configured clamped presets. |
 | Layouts | TGMix layout | `tgmix` | WM policy | `layout-tgmix`, `tgmix` layout id | X | Uses tile for up to three windows, grid after that. |
 | Layouts | Spiral layout | spiral | WM policy | `layout-spiral`, `spiral` layout id, `layout.spiral` | X | Bundled Janet qtile-style recursive split layout with configurable ratio, main pane, and direction. |
@@ -307,17 +307,18 @@ KDL config nodes and fields:
 
 - `include`: required and optional in-place config includes.
 - `theme`: `accent-color`.
-- `layout`: `gaps`, `center-focused-column`, `default-column-width`,
+- `layout`: `gaps`, `centering-policy`, `centering-target`,
+  `default-column-width`,
   `default-window-width`, `default-window-height`, `master.count`,
   `master.split-ratio`, `spiral.ratio`, `spiral.main-pane-ratio`,
   `spiral.main-pane`, `spiral.clockwise`, `border.width`, `border.active-color`,
   `border.inactive-color`, `frame-tabs.active-color`,
   `frame-tabs.active-unfocused-color`, `frame-tabs.inactive-color`,
   `frame-tabs.active-line-color`, `frame-tabs.active-unfocused-line-color`,
-  `scroller-focus-center`,
-  `scroller-prefer-center`, `enable-animations`, `animation-speed`,
+  `enable-animations`, `animation-speed`,
   `animation-snap-threshold`, `frame-rate`,
-  `smart-gaps`, `layout-cycle`.
+  `smart-gaps`, `layout-cycle`. Compatibility aliases: `center-focused-column`
+  (niri), `scroller-focus-center`, `scroller-prefer-center` (Mango).
 - `workspaces`: `default-count`, `default-layout`.
 - `output`: `focus-at-startup`, `workspaces`.
 - `workspace-rules`: `workspace <id> name=... default-layout=...

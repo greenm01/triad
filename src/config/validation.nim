@@ -215,7 +215,9 @@ proc validateFlagNode(node: KdlNode, context: string): Problem =
 
 proc validateLayoutNode(node: KdlNode, context: string): Problem =
   let allowed = [
-    "gaps", "center-focused-column", "default-column-width", "default-window-width",
+    "gaps", "centering-policy", "center-focused-column", "centering-target",
+    "default-column-width",
+    "default-window-width",
     "default-window-height", "master", "spiral", "border", "initial-split-ratio",
     "frame-tabs", "scroller-focus-center", "scroller-prefer-center",
     "scroller-proportion-presets", "enable-animations", "animation-speed",
@@ -236,13 +238,22 @@ proc validateLayoutNode(node: KdlNode, context: string): Problem =
       result = child.expectArgs(childContext, 1)
       if result.len == 0:
         result = child.expectIntegerArg(childContext)
-    of "center-focused-column":
+    of "centering-policy", "center-focused-column":
       result = child.expectArgs(childContext, 1)
       if result.len == 0:
         result = child.expectStringArg(childContext)
-      if result.len == 0 and
-          child.args[0].kString() notin ["never", "always", "on-overflow"]:
+      if result.len == 0 and child.args[0].kString() notin [
+        "never", "always", "on-overflow",
+      ]:
         result = childContext & ": expected never, always, or on-overflow"
+    of "centering-target":
+      result = child.expectArgs(childContext, 1)
+      if result.len == 0:
+        result = child.expectStringArg(childContext)
+      if result.len == 0 and child.args[0].kString() notin [
+        "focused-panel", "fit-group",
+      ]:
+        result = childContext & ": expected focused-panel or fit-group"
     of "default-column-width", "default-window-width", "default-window-height":
       result = child.validateProportionChild(childContext)
     of "master":

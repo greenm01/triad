@@ -243,6 +243,95 @@ suite "Layout Algorithm Math":
     check instructions[0].geom.x == 10
     check instructions[0].geom.w == 980
 
+  test "fit-group slides one panel at a time and centers the group":
+    var tag =
+      ProjectedTag(tagId: 1, layoutMode: LayoutMode.Scroller, focusedWindow: 102)
+    for id in 101'u32 .. 105'u32:
+      tag.columns.add(ProjectedColumn(windows: @[id], widthProportion: 0.5))
+    var windows = initTable[ProjectionWindowId, ProjectedWindow]()
+    for id in 101'u32 .. 105'u32:
+      windows[id] = ProjectedWindow(id: id, heightProportion: 1.0)
+
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
+      "fit-group",
+    )
+    check tag.targetViewportXOffset == 0.0'f32
+
+    tag.focusedWindow = 103
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
+      "fit-group",
+    )
+    check tag.targetViewportXOffset == 480.0'f32
+
+    tag.focusedWindow = 104
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
+      "fit-group",
+    )
+    check tag.targetViewportXOffset == 970.0'f32
+
+    tag.focusedWindow = 105
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
+      "fit-group",
+    )
+    check tag.targetViewportXOffset == 1460.0'f32
+
+    tag.focusedWindow = 103
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "on-overflow",
+      "fit-group",
+    )
+    check tag.targetViewportXOffset == 970.0'f32
+
+  test "fit-group fits three third-width panels and slides by one":
+    var tag =
+      ProjectedTag(tagId: 1, layoutMode: LayoutMode.Scroller, focusedWindow: 103)
+    for id in 101'u32 .. 104'u32:
+      tag.columns.add(ProjectedColumn(windows: @[id], widthProportion: 0.33))
+    var windows = initTable[ProjectionWindowId, ProjectedWindow]()
+    for id in 101'u32 .. 104'u32:
+      windows[id] = ProjectedWindow(id: id, heightProportion: 1.0)
+
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "always",
+      "fit-group",
+    )
+    check tag.targetViewportXOffset < 0.0'f32
+
+    tag.focusedWindow = 104
+    discard layoutScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "always",
+      "fit-group",
+    )
+    check tag.targetViewportXOffset > 0.0'f32
+
+  test "vertical scroller fit-group slides whole rows and centers them":
+    var tag = ProjectedTag(
+      tagId: 1, layoutMode: LayoutMode.VerticalScroller, focusedWindow: 102
+    )
+    for id in 101'u32 .. 104'u32:
+      tag.columns.add(ProjectedColumn(windows: @[id], widthProportion: 0.5))
+    var windows = initTable[ProjectionWindowId, ProjectedWindow]()
+    for id in 101'u32 .. 104'u32:
+      windows[id] = ProjectedWindow(id: id, widthProportion: 1.0)
+
+    discard layoutVerticalScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "always",
+      "fit-group",
+    )
+    let firstOffset = tag.targetViewportYOffset
+    check firstOffset == 0.0'f32
+
+    tag.focusedWindow = 103
+    discard layoutVerticalScroller(
+      tag, windows, screen, outerGap, innerGap, false, false, "always",
+      "fit-group",
+    )
+    check tag.targetViewportYOffset == 510.0'f32
+
   test "overview grid navigation follows row-major cells":
     check gridDimensions(5) == (cols: 3, rows: 2)
     check gridIndexByDelta(0, 5, 1, 0) == 1

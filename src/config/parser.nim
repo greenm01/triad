@@ -56,8 +56,17 @@ proc runtimeWorkspaceCount*(count: uint32): uint32 =
   else:
     min(count, MaxWorkspaceCount)
 
-proc runtimeCenterFocusedColumn*(value: string): string =
-  if value in ["never", "always", "on-overflow"]: value else: "never"
+proc runtimeCenteringPolicy*(value: string): string =
+  if value in ["never", "always", "on-overflow"]:
+    value
+  else:
+    "never"
+
+proc runtimeCenteringTarget*(value: string): string =
+  if value in ["focused-panel", "fit-group"]:
+    value
+  else:
+    DefaultCenteringTarget
 
 proc runtimeFrameRate*(value: int32): int32 =
   if value <= 0:
@@ -1646,7 +1655,8 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
   var recentWindowBindings = defaultRecentWindowBindings()
   # Default values
   result.layout.gaps = DefaultGaps
-  result.layout.centerFocusedColumn = DefaultCenterFocusedColumn
+  result.layout.centeringPolicy = DefaultCenteringPolicy
+  result.layout.centeringTarget = DefaultCenteringTarget
   result.layout.defaultColumnWidth = DefaultColumnWidth
   result.layout.scrollerProportionPresets = @[
     DefaultScrollerProportionPresetSmall, DefaultScrollerProportionPresetMedium,
@@ -1760,10 +1770,15 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
           try:
             if child.name == "gaps" and child.args.len > 0:
               result.layout.gaps = clamp32(int32(child.args[0].kInt()), 0, 512)
-            elif child.name == "center-focused-column" and child.args.len > 0:
+            elif child.name in ["centering-policy", "center-focused-column"] and
+                child.args.len > 0:
               let mode = child.args[0].kString()
               if mode in ["never", "always", "on-overflow"]:
-                result.layout.centerFocusedColumn = mode
+                result.layout.centeringPolicy = mode
+            elif child.name == "centering-target" and child.args.len > 0:
+              let target = child.args[0].kString()
+              if target in ["focused-panel", "fit-group"]:
+                result.layout.centeringTarget = target
             elif child.name == "default-column-width":
               let proportion = child.proportionChild()
               if proportion.found:

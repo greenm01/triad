@@ -70,7 +70,7 @@ include optional=#true "~/.config/triad/local.kdl"
 
 ## Naming
 We prefer clear, descriptive names:
-*   **Descriptive:** `center-focused-column` instead of `cfc`.
+*   **Descriptive:** `centering-policy` instead of `cfc`.
 *   **Verbose:** `split-ratio` instead of `mfact`.
 *   **Positive:** `open-floating` instead of `isfloating`.
 *   **Action-oriented:** Verbs for commands (`maximize-column`, `move-window-left`).
@@ -157,8 +157,11 @@ Control window geometry.
 | Setting | Format | Description |
 | :--- | :--- | :--- |
 | `gaps` | `Pixels` | Gaps around windows. |
-| `center-focused-column`| `"never"`, `"always"`, `"on-overflow"` | How to position the active scroller column. |
-| `scroller-focus-center`| `Bool` | Keeps focus at screen center while scrolling. |
+| `centering-policy` | `"never"`, `"always"`, `"on-overflow"` | When scroller centering moves the viewport. |
+| `centering-target` | `"focused-panel"`, `"fit-group"` | What scroller centering places in the middle. `"fit-group"` centers the maximal run of whole panels that fits without clipping and advances that run one panel at a time as focus moves. |
+| `center-focused-column` | Compatibility alias | Niri-compatible alias for `centering-policy`; use that instead. |
+| `scroller-focus-center` | Compatibility alias | Mango-compatible alias for `centering-policy "always"`; use that instead. |
+| `scroller-prefer-center` | Compatibility alias | Mango-compatible alias for `centering-policy "on-overflow"`; use that instead. |
 | `border` | `Block` | Global `width`, `active-color`, and `inactive-color`. |
 | `smart-gaps` | `Bool` | Remove gaps when only one window is visible. |
 | `layout-cycle` | `List` | Layout IDs to rotate through. |
