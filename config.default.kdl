@@ -420,6 +420,7 @@ bindings {
         bind "Super+Alt+j" "dwindle-split-down"
         bind "Super+Alt+k" "dwindle-split-up"
         bind "Super+Alt+l" "dwindle-split-right"
+        bind "Super+Alt+x" "bsp-preselect-cancel"
     }
 
     // Overview and shell handoff.
