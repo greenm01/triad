@@ -53,6 +53,7 @@ Pick a shape for your windows.
 | `scroller`, `grid`, `i3`, `dwindle` | Choose a layout. |
 | `switch-layout` | Cycle your favorites. |
 | `master-count`, `master-ratio` | Command the master-stack. |
+| `resize-width`, `resize-height` | Grow or shrink the focused window. In master-stack layouts this moves the master split or the window's share of its group. |
 
 ### Advanced Shapes
 - **Notion:** Use `frame-split-horizontal` and `frame-split-vertical`.

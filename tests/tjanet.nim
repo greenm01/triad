@@ -37,38 +37,30 @@ proc testSnapshot(): ShellSnapshot =
     version: TriadIpcVersion,
     activeTag: 1,
     activeWorkspaceIdx: 1,
-    workspaces:
-      @[
-        ShellWorkspace(
-          tagId: 1, workspaceIdx: 1, name: "term", layoutMode: LayoutMode.Scroller
-        ),
-        ShellWorkspace(
-          tagId: 2, workspaceIdx: 2, name: "web", layoutMode: LayoutMode.Grid
-        ),
-      ],
-    windows:
-      @[
-        ShellWindow(id: 10, title: "Terminal", appId: "kitty", tagId: some(1'u32)),
-        ShellWindow(id: 11, title: "Browser", appId: "firefox", tagId: some(2'u32)),
-        ShellWindow(
-          id: 12,
-          title: "Toolbox",
-          appId: "gimp",
-          identifier: "toolbox",
-          tagId: some(1'u32),
-        ),
-      ],
-    outputs:
-      @[
-        ShellOutput(
-          id: 1,
-          name: "HDMI-A-1",
-          w: 1920,
-          h: 1080,
-          refreshRate: 144000,
-          isPrimary: true,
-        )
-      ],
+    workspaces: @[
+      ShellWorkspace(
+        tagId: 1, workspaceIdx: 1, name: "term", layoutMode: LayoutMode.Scroller
+      ),
+      ShellWorkspace(
+        tagId: 2, workspaceIdx: 2, name: "web", layoutMode: LayoutMode.Grid
+      ),
+    ],
+    windows: @[
+      ShellWindow(id: 10, title: "Terminal", appId: "kitty", tagId: some(1'u32)),
+      ShellWindow(id: 11, title: "Browser", appId: "firefox", tagId: some(2'u32)),
+      ShellWindow(
+        id: 12,
+        title: "Toolbox",
+        appId: "gimp",
+        identifier: "toolbox",
+        tagId: some(1'u32),
+      ),
+    ],
+    outputs: @[
+      ShellOutput(
+        id: 1, name: "HDMI-A-1", w: 1920, h: 1080, refreshRate: 144000, isPrimary: true
+      )
+    ],
   )
 
 proc sampleCommandParts(spec: CommandView): seq[string] =
@@ -231,34 +223,33 @@ proc testFrameLayoutContext(): JanetLayoutContext =
       name: "term",
       focusedWindow: 10,
       columns: @[ProjectedColumn(windows: @[10'u32, 11'u32])],
-      frames:
-        @[
-          ProjectedFrame(
-            id: 1,
-            kind: FrameNodeKind.Split,
-            firstChild: 2,
-            secondChild: 3,
-            orientation: FrameSplitOrientation.Horizontal,
-            ratio: 0.5,
-          ),
-          ProjectedFrame(
-            id: 2,
-            kind: FrameNodeKind.Leaf,
-            parent: 1,
-            windows: @[10'u32, 11'u32],
-            activeWindow: 11,
-            focused: true,
-            rectSet: true,
-            rect: Rect(x: 0, y: 0, w: 500, h: 800),
-          ),
-          ProjectedFrame(
-            id: 3,
-            kind: FrameNodeKind.Leaf,
-            parent: 1,
-            rectSet: true,
-            rect: Rect(x: 500, y: 0, w: 500, h: 800),
-          ),
-        ],
+      frames: @[
+        ProjectedFrame(
+          id: 1,
+          kind: FrameNodeKind.Split,
+          firstChild: 2,
+          secondChild: 3,
+          orientation: FrameSplitOrientation.Horizontal,
+          ratio: 0.5,
+        ),
+        ProjectedFrame(
+          id: 2,
+          kind: FrameNodeKind.Leaf,
+          parent: 1,
+          windows: @[10'u32, 11'u32],
+          activeWindow: 11,
+          focused: true,
+          rectSet: true,
+          rect: Rect(x: 0, y: 0, w: 500, h: 800),
+        ),
+        ProjectedFrame(
+          id: 3,
+          kind: FrameNodeKind.Leaf,
+          parent: 1,
+          rectSet: true,
+          rect: Rect(x: 500, y: 0, w: 500, h: 800),
+        ),
+      ],
     ),
     windows: windows,
   )
@@ -277,31 +268,30 @@ proc notionTwoPaneContext(): JanetLayoutContext =
       name: "term",
       focusedWindow: 10,
       columns: @[ProjectedColumn(windows: @[10'u32, 11'u32])],
-      frames:
-        @[
-          ProjectedFrame(
-            id: 1,
-            kind: FrameNodeKind.Split,
-            firstChild: 2,
-            secondChild: 3,
-            orientation: FrameSplitOrientation.Horizontal,
-            ratio: 0.5,
-          ),
-          ProjectedFrame(
-            id: 2,
-            kind: FrameNodeKind.Leaf,
-            parent: 1,
-            windows: @[10'u32],
-            activeWindow: 10,
-          ),
-          ProjectedFrame(
-            id: 3,
-            kind: FrameNodeKind.Leaf,
-            parent: 1,
-            windows: @[11'u32],
-            activeWindow: 11,
-          ),
-        ],
+      frames: @[
+        ProjectedFrame(
+          id: 1,
+          kind: FrameNodeKind.Split,
+          firstChild: 2,
+          secondChild: 3,
+          orientation: FrameSplitOrientation.Horizontal,
+          ratio: 0.5,
+        ),
+        ProjectedFrame(
+          id: 2,
+          kind: FrameNodeKind.Leaf,
+          parent: 1,
+          windows: @[10'u32],
+          activeWindow: 10,
+        ),
+        ProjectedFrame(
+          id: 3,
+          kind: FrameNodeKind.Leaf,
+          parent: 1,
+          windows: @[11'u32],
+          activeWindow: 11,
+        ),
+      ],
     ),
     windows: windows,
   )
@@ -320,28 +310,27 @@ proc bspTwoPaneContext(): JanetLayoutContext =
       name: "term",
       focusedWindow: 11,
       columns: @[ProjectedColumn(windows: @[10'u32, 11'u32])],
-      bspNodes:
-        @[
-          ProjectedBspNode(
-            id: 1,
-            kind: FrameNodeKind.Split,
-            firstChild: 2,
-            secondChild: 3,
-            orientation: FrameSplitOrientation.Horizontal,
-            ratio: 0.5,
-          ),
-          ProjectedBspNode(id: 2, kind: FrameNodeKind.Leaf, parent: 1, window: 10),
-          ProjectedBspNode(
-            id: 3,
-            kind: FrameNodeKind.Leaf,
-            parent: 1,
-            window: 11,
-            focused: true,
-            hasPreselection: true,
-            preselectDirection: Direction.DirDown,
-            preselectRatio: 0.4'f32,
-          ),
-        ],
+      bspNodes: @[
+        ProjectedBspNode(
+          id: 1,
+          kind: FrameNodeKind.Split,
+          firstChild: 2,
+          secondChild: 3,
+          orientation: FrameSplitOrientation.Horizontal,
+          ratio: 0.5,
+        ),
+        ProjectedBspNode(id: 2, kind: FrameNodeKind.Leaf, parent: 1, window: 10),
+        ProjectedBspNode(
+          id: 3,
+          kind: FrameNodeKind.Leaf,
+          parent: 1,
+          window: 11,
+          focused: true,
+          hasPreselection: true,
+          preselectDirection: Direction.DirDown,
+          preselectRatio: 0.4'f32,
+        ),
+      ],
     ),
     windows: windows,
   )
@@ -360,20 +349,19 @@ proc splitTreeTwoPaneContext(): JanetLayoutContext =
       name: "term",
       focusedWindow: 11,
       columns: @[ProjectedColumn(windows: @[10'u32, 11'u32])],
-      splitNodes:
-        @[
-          ProjectedSplitNode(
-            id: 1,
-            kind: FrameNodeKind.Split,
-            children: @[2'u32, 3'u32],
-            mode: SplitTreeNodeMode.SplitH,
-            weight: 1.0'f32,
-          ),
-          ProjectedSplitNode(id: 2, kind: FrameNodeKind.Leaf, parent: 1, window: 10),
-          ProjectedSplitNode(
-            id: 3, kind: FrameNodeKind.Leaf, parent: 1, window: 11, focused: true
-          ),
-        ],
+      splitNodes: @[
+        ProjectedSplitNode(
+          id: 1,
+          kind: FrameNodeKind.Split,
+          children: @[2'u32, 3'u32],
+          mode: SplitTreeNodeMode.SplitH,
+          weight: 1.0'f32,
+        ),
+        ProjectedSplitNode(id: 2, kind: FrameNodeKind.Leaf, parent: 1, window: 10),
+        ProjectedSplitNode(
+          id: 3, kind: FrameNodeKind.Leaf, parent: 1, window: 11, focused: true
+        ),
+      ],
     ),
     windows: windows,
   )
@@ -393,47 +381,46 @@ proc notionNestedContext(): JanetLayoutContext =
       name: "term",
       focusedWindow: 10,
       columns: @[ProjectedColumn(windows: @[10'u32, 11'u32, 12'u32])],
-      frames:
-        @[
-          ProjectedFrame(
-            id: 1,
-            kind: FrameNodeKind.Split,
-            firstChild: 2,
-            secondChild: 3,
-            orientation: FrameSplitOrientation.Horizontal,
-            ratio: 0.6,
-          ),
-          ProjectedFrame(
-            id: 2,
-            kind: FrameNodeKind.Leaf,
-            parent: 1,
-            windows: @[10'u32],
-            activeWindow: 10,
-          ),
-          ProjectedFrame(
-            id: 3,
-            kind: FrameNodeKind.Split,
-            parent: 1,
-            firstChild: 4,
-            secondChild: 5,
-            orientation: FrameSplitOrientation.Vertical,
-            ratio: 0.25,
-          ),
-          ProjectedFrame(
-            id: 4,
-            kind: FrameNodeKind.Leaf,
-            parent: 3,
-            windows: @[11'u32],
-            activeWindow: 11,
-          ),
-          ProjectedFrame(
-            id: 5,
-            kind: FrameNodeKind.Leaf,
-            parent: 3,
-            windows: @[12'u32],
-            activeWindow: 12,
-          ),
-        ],
+      frames: @[
+        ProjectedFrame(
+          id: 1,
+          kind: FrameNodeKind.Split,
+          firstChild: 2,
+          secondChild: 3,
+          orientation: FrameSplitOrientation.Horizontal,
+          ratio: 0.6,
+        ),
+        ProjectedFrame(
+          id: 2,
+          kind: FrameNodeKind.Leaf,
+          parent: 1,
+          windows: @[10'u32],
+          activeWindow: 10,
+        ),
+        ProjectedFrame(
+          id: 3,
+          kind: FrameNodeKind.Split,
+          parent: 1,
+          firstChild: 4,
+          secondChild: 5,
+          orientation: FrameSplitOrientation.Vertical,
+          ratio: 0.25,
+        ),
+        ProjectedFrame(
+          id: 4,
+          kind: FrameNodeKind.Leaf,
+          parent: 3,
+          windows: @[11'u32],
+          activeWindow: 11,
+        ),
+        ProjectedFrame(
+          id: 5,
+          kind: FrameNodeKind.Leaf,
+          parent: 3,
+          windows: @[12'u32],
+          activeWindow: 12,
+        ),
+      ],
     ),
     windows: windows,
   )
@@ -717,6 +704,77 @@ suite "embedded Janet runtime":
     check evaluated.instructions[1].geom == Rect(x: 500, y: 0, w: 500, h: 800)
     check runtime.scripts.hasKey(bundledLayoutPath("grid"))
     check not runtime.scripts.hasKey(bundledLayoutPath("tile"))
+
+  test "bundled center-tile places every stack count":
+    var runtime = initJanetRuntime(
+      JanetConfig(
+        enabled: false,
+        automationDir: getTempDir() / "triad-unused-janet-dir",
+        layoutDir: getTempDir() / "triad-unused-layout-dir",
+        fuelLimit: 500000,
+      )
+    )
+    defer:
+      runtime.close()
+
+    for count in 1 .. 6:
+      var context = spiralLayoutContext(count)
+      context.layoutId = janetLayoutId("center-tile")
+      context.tag.masterCount = 1
+      context.tag.masterSplitRatio = 0.5
+      let evaluated = runtime.evalLayoutDetailed(testSnapshot(), context)
+
+      checkpoint $count
+      check evaluated.outcome == JanetLayoutOutcome.Applied
+      check evaluated.instructions.len == count
+      for instruction in evaluated.instructions:
+        check instruction.geom.w > 0
+        check instruction.geom.h > 0
+
+  test "bundled tile layouts divide a group by tile weight":
+    var runtime = initJanetRuntime(
+      JanetConfig(
+        enabled: false,
+        automationDir: getTempDir() / "triad-unused-janet-dir",
+        layoutDir: getTempDir() / "triad-unused-layout-dir",
+        fuelLimit: 500000,
+      )
+    )
+    defer:
+      runtime.close()
+
+    for layoutId in ["tile", "right-tile", "center-tile", "vertical-tile"]:
+      var context = spiralLayoutContext(3)
+      context.layoutId = janetLayoutId(layoutId)
+      context.tag.masterCount = 2
+      context.tag.masterSplitRatio = 0.5
+      let equal = runtime.evalLayoutDetailed(testSnapshot(), context)
+      context.windows[10'u32].tileWeight = 3.0
+      context.windows[11'u32].tileWeight = 1.0
+      let weighted = runtime.evalLayoutDetailed(testSnapshot(), context)
+
+      checkpoint layoutId
+      check equal.outcome == JanetLayoutOutcome.Applied
+      check weighted.outcome == JanetLayoutOutcome.Applied
+      var first, second, equalFirst, equalSecond: Rect
+      for instruction in weighted.instructions:
+        if instruction.windowId == 10'u32:
+          first = instruction.geom
+        elif instruction.windowId == 11'u32:
+          second = instruction.geom
+      for instruction in equal.instructions:
+        if instruction.windowId == 10'u32:
+          equalFirst = instruction.geom
+        elif instruction.windowId == 11'u32:
+          equalSecond = instruction.geom
+      if layoutId == "vertical-tile":
+        check equalFirst.w == equalSecond.w
+        check first.w == 3 * second.w
+        check first.w + second.w == equalFirst.w + equalSecond.w
+      else:
+        check equalFirst.h == equalSecond.h
+        check first.h == 3 * second.h
+        check first.h + second.h == equalFirst.h + equalSecond.h
 
   test "bundled Janet layout cache survives user script eviction":
     let dir = getTempDir() / ("triad-janet-empty-scripts-" & $getCurrentProcessId())
@@ -2411,17 +2469,16 @@ suite "embedded Janet runtime":
     check parentedDialog.messages[3].focusWindowId == 16
 
     var lastChildClosedSnapshot = snapshot
-    lastChildClosedSnapshot.windows =
-      @[
-        ShellWindow(id: 10, title: "Terminal", appId: "kitty", tagId: some(1'u32)),
-        ShellWindow(
-          id: 21,
-          title: "GNU Image Manipulation Program",
-          appId: "gimp",
-          tagId: some(3'u32),
-          workspaceIdx: 3,
-        ),
-      ]
+    lastChildClosedSnapshot.windows = @[
+      ShellWindow(id: 10, title: "Terminal", appId: "kitty", tagId: some(1'u32)),
+      ShellWindow(
+        id: 21,
+        title: "GNU Image Manipulation Program",
+        appId: "gimp",
+        tagId: some(3'u32),
+        workspaceIdx: 3,
+      ),
+    ]
     let lastChildClosed = runtime.evalSource(
       lastChildClosedSnapshot,
       script,

@@ -419,6 +419,8 @@ proc parseWindowState(state: var LiveRestoreState, node: JsonNode) =
   if node.hasKey("height_proportion"):
     win.heightProportion =
       float32FromJson(node["height_proportion"], DefaultWindowHeight)
+  if node.hasKey("tile_weight"):
+    win.tileWeight = float32FromJson(node["tile_weight"])
   if node.hasKey("is_floating"):
     win.isFloating = boolFromJson(node["is_floating"])
   if node.hasKey("is_fullscreen"):

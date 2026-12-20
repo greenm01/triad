@@ -1,5 +1,6 @@
 import std/options
 import focus, workspaces
+import ../core/layout_descriptor_codec
 import ../core/layout_mode_codec
 import ../core/layout_selection_codec
 import ../core/native_layout_codec
@@ -268,6 +269,142 @@ proc adjustMasterRatio*(model: var Model, delta: float32): bool =
     return false
   model.setTagMasterRatio(tagId, tagOpt.get().masterSplitRatio + delta)
 
+proc tagUsesAlgorithmicPointerLayout*(tag: TagData): bool =
+  if tag.nativeLayoutId.nativeLayoutIdString().len > 0:
+    return false
+  let customId = tag.customLayoutId.layoutIdString()
+  if customId.len > 0:
+    return customId.isBundledAlgorithmicLayoutId()
+  tag.layoutMode notin {LayoutMode.Scroller, LayoutMode.VerticalScroller}
+
+const MinTileShare = 0.05'f32
+
+type TiledResizePlan = object
+  ## How one window of a bundled master-stack layout can be resized.
+  found: bool
+  splitAxis: FrameSplitOrientation
+  hasStack: bool
+  inMaster: bool
+  group: seq[WindowId] ## Windows that share the cross axis with the window.
+
+proc tiledSplitAxis(
+    layoutId: string, visibleCount: int
+): tuple[found: bool, axis: FrameSplitOrientation, weighted: bool] =
+  ## The master split axis of a bundled layout, and whether its master and
+  ## stack groups divide their own extent by tile weight.
+  case layoutId
+  of "tile", "center-tile", "right-tile":
+    (true, FrameSplitOrientation.Horizontal, true)
+  of "deck":
+    (true, FrameSplitOrientation.Horizontal, false)
+  of "vertical-tile":
+    (true, FrameSplitOrientation.Vertical, true)
+  of "vertical-deck":
+    (true, FrameSplitOrientation.Vertical, false)
+  of "tgmix":
+    (visibleCount <= 3, FrameSplitOrientation.Horizontal, true)
+  else:
+    (false, FrameSplitOrientation.Horizontal, false)
+
+proc tiledResizePlan(model: Model, tagId: TagId, winId: WindowId): TiledResizePlan =
+  let tagOpt = model.tagData(tagId)
+  let winOpt = model.windowData(winId)
+  if tagOpt.isNone or winOpt.isNone:
+    return
+  let tag = tagOpt.get()
+  let win = winOpt.get()
+  if not tag.tagUsesAlgorithmicPointerLayout() or win.isFullscreen or win.isMaximized:
+    return
+  let layoutId = tag.customLayoutId.layoutIdString()
+  let visible = model.visibleTiledWindowOrder(tagId)
+  let layout = tiledSplitAxis(layoutId, visible.len)
+  let idx = visible.find(winId)
+  if not layout.found or idx < 0:
+    return
+  let masterCount = min(max(1, tag.masterCount), visible.len)
+  result.found = true
+  result.splitAxis = layout.axis
+  result.hasStack = visible.len > masterCount
+  # A deck shows the focused window first, so it is always a master.
+  result.inMaster = not layout.weighted or idx < masterCount
+  if not layout.weighted:
+    return
+  if idx < masterCount:
+    result.group = visible[0 ..< masterCount]
+  elif layoutId == "center-tile":
+    # The stack alternates between the left and right columns.
+    for i in masterCount ..< visible.len:
+      if (i - masterCount) mod 2 == (idx - masterCount) mod 2:
+        result.group.add(visible[i])
+  else:
+    result.group = visible[masterCount .. ^1]
+
+proc tiledWindowResizeAxes*(
+    model: Model, tagId: TagId, winId: WindowId
+): tuple[horizontal, vertical: bool] =
+  ## The axes along which a window of a bundled master-stack layout can be
+  ## resized: the master split when there is a stack, and the cross axis when
+  ## the window shares its group.
+  let plan = model.tiledResizePlan(tagId, winId)
+  if not plan.found:
+    return
+  let alongSplit = plan.hasStack
+  let acrossSplit = plan.group.len > 1
+  if plan.splitAxis == FrameSplitOrientation.Horizontal:
+    (alongSplit, acrossSplit)
+  else:
+    (acrossSplit, alongSplit)
+
+proc growTileWeight(
+    model: var Model, group: seq[WindowId], winId: WindowId, delta: float32
+): bool =
+  ## Grows the window's share of its group by `delta` and scales the others to
+  ## fill the rest. Weights are stored with a mean of one, so a window that
+  ## joins the group later takes an average share.
+  var weights = newSeq[float32](group.len)
+  var sum = 0.0'f32
+  for i, id in group:
+    weights[i] = model.windowData(id).get().effectiveTileWeight()
+    sum += weights[i]
+  let share = weights[group.find(winId)] / sum
+  let next = clamp(share + delta, MinTileShare, 1.0'f32 - MinTileShare)
+  if next == share or share >= 1.0'f32:
+    return false
+  let scale = (1.0'f32 - next) / (1.0'f32 - share)
+  let count = float32(group.len)
+  for i, id in group:
+    let nextShare =
+      if id == winId:
+        next
+      else:
+        weights[i] / sum * scale
+    discard model.setWindowTileWeight(id, nextShare * count)
+  true
+
+proc resizeTiledWindow*(
+    model: var Model,
+    tagId: TagId,
+    winId: WindowId,
+    orientation: FrameSplitOrientation,
+    delta: float32,
+): bool =
+  ## Grows a window of a bundled master-stack layout by `delta` of the screen
+  ## along `orientation`. Along the master split the tag's master ratio moves;
+  ## across it the window takes space from its master or stack group.
+  let plan = model.tiledResizePlan(tagId, winId)
+  if not plan.found:
+    return false
+  if orientation == plan.splitAxis:
+    if not plan.hasStack:
+      return false
+    let sign = if plan.inMaster: 1.0'f32 else: -1.0'f32
+    return model.setTagMasterRatio(
+      tagId, model.tagData(tagId).get().masterSplitRatio + sign * delta
+    )
+  if plan.group.len < 2:
+    return false
+  model.growTileWeight(plan.group, winId, delta)
+
 proc resizeWidth*(model: var Model, delta: float32): bool =
   if model.activeTagUsesBspTree():
     return model.adjustFocusedBspSplit(
@@ -277,6 +414,10 @@ proc resizeWidth*(model: var Model, delta: float32): bool =
     return model.adjustFocusedSplitTreeSplit(
       model.activeTag, FrameSplitOrientation.Horizontal, delta
     )
+  if model.resizeTiledWindow(
+    model.activeTag, model.focusedOnActiveTag(), FrameSplitOrientation.Horizontal, delta
+  ):
+    return true
   let pos = model.focusedPosition()
   if not pos.found:
     return false
@@ -290,8 +431,6 @@ proc resizeWidth*(model: var Model, delta: float32): bool =
   of LayoutMode.VerticalScroller:
     let win = model.windowData(pos.winId).get()
     model.setWindowWidthProportion(pos.winId, win.widthProportion + delta)
-  of LayoutMode.MasterStack:
-    model.setTagMasterRatio(pos.tagId, tag.masterSplitRatio + delta)
   else:
     false
 
@@ -304,6 +443,10 @@ proc resizeHeight*(model: var Model, delta: float32): bool =
     return model.adjustFocusedSplitTreeSplit(
       model.activeTag, FrameSplitOrientation.Vertical, delta
     )
+  if model.resizeTiledWindow(
+    model.activeTag, model.focusedOnActiveTag(), FrameSplitOrientation.Vertical, delta
+  ):
+    return true
   let pos = model.focusedPosition()
   if not pos.found:
     return false

@@ -5,6 +5,10 @@ import ../types/core
 import ../types/model
 from ../types/runtime_values import WindowRuleIdleInhibitMode
 
+const
+  MinTileWeight = 0.01'f32
+  MaxTileWeight = 100.0'f32
+
 proc validWindowProportion(value: float32): bool =
   value == value
 
@@ -16,6 +20,13 @@ proc sanitizeWindowProportion(value, fallback: float32): float32 =
     normalizeWindowProportion(value)
   else:
     fallback
+
+proc sanitizeTileWeight(value: float32): float32 =
+  ## Zero means unset: the window takes an equal share of its tile group.
+  if value == value and value > 0.0'f32:
+    clamp(value, MinTileWeight, MaxTileWeight)
+  else:
+    0.0'f32
 
 proc addWindow*(
     model: var Model,
@@ -202,6 +213,7 @@ proc setWindowCreatedState*(
         current.heightProportion
       else:
         sanitizeWindowProportion(heightProportion, current.heightProportion),
+    tileWeight: if preserveRuntimeState: current.tileWeight else: 0.0'f32,
     isFloating: if preserveRuntimeState: current.isFloating else: isFloating,
     isFullscreen: if preserveRuntimeState: current.isFullscreen else: isFullscreen,
     isMaximized: if preserveRuntimeState: current.isMaximized else: isMaximized,
@@ -296,7 +308,7 @@ proc preserveWindowRuntimeAttributes*(
   let current = currentOpt.get()
   if current.widthProportion == source.widthProportion and current.pid == source.pid and
       current.heightProportion == source.heightProportion and
-      current.isFloating == source.isFloating and
+      current.tileWeight == source.tileWeight and current.isFloating == source.isFloating and
       current.isFullscreen == source.isFullscreen and
       current.isMaximized == source.isMaximized and
       current.isMinimized == source.isMinimized and current.isSticky == source.isSticky and
@@ -334,6 +346,7 @@ proc preserveWindowRuntimeAttributes*(
     sanitizeWindowProportion(source.widthProportion, current.widthProportion)
   win.heightProportion =
     sanitizeWindowProportion(source.heightProportion, current.heightProportion)
+  win.tileWeight = sanitizeTileWeight(source.tileWeight)
   win.isFloating = source.isFloating
   win.isFullscreen = source.isFullscreen
   win.isMaximized = source.isMaximized
@@ -390,6 +403,17 @@ proc setWindowHeightProportion*(
     return false
   model.windows.mEntity(winId).heightProportion =
     normalizeWindowProportion(heightProportion)
+  true
+
+proc setWindowTileWeight*(model: var Model, winId: WindowId, weight: float32): bool =
+  ## Sets the window's share weight within its master or stack group in the
+  ## bundled tile layouts. Weights are relative; layouts normalize them.
+  if model.windows.entity(winId).isNone:
+    return false
+  let next = sanitizeTileWeight(weight)
+  if next == 0.0'f32:
+    return false
+  model.windows.mEntity(winId).tileWeight = next
   true
 
 proc setWindowInteractiveResizeStart*(
@@ -468,6 +492,7 @@ proc setWindowRestoredState*(
     sanitizeWindowProportion(restored.widthProportion, current.widthProportion)
   model.windows.mEntity(winId).heightProportion =
     sanitizeWindowProportion(restored.heightProportion, current.heightProportion)
+  model.windows.mEntity(winId).tileWeight = sanitizeTileWeight(restored.tileWeight)
   model.windows.mEntity(winId).isFloating =
     restored.isFloating or restored.isUnmanagedGlobal
   model.windows.mEntity(winId).parentAutoFloating = false

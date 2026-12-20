@@ -104,7 +104,9 @@ The input context should include:
 - active tag id, tag name, and layout state useful to scripts;
 - projected columns and their ordered window ids;
 - projected windows keyed or listed by id with app id, title, size hints,
-  proportions, floating/fullscreen/maximized/minimized flags, and parent id;
+  proportions, `:tile-weight` (the window's share weight within a master or
+  stack group; 1 when unset), floating/fullscreen/maximized/minimized flags,
+  and parent id;
 - optional projected frame data when a native frame substrate is active;
 - optional projected groups once group-aware layout scripts need them.
 
@@ -204,6 +206,32 @@ Directional focus, `focus-next`/`focus-prev`, `resize-width`, `resize-height`,
 `move-window-*`, `bsp-balance`, `bsp-equalize`, and `bsp-preselect-*` operate
 on the native tree. Directional window movement swaps with the same BSP leaf
 neighbor chosen by directional focus.
+
+The bundled master-stack layouts resize on two axes. `resize-width`,
+`resize-height` and a pointer drag on a window edge all run the same routine,
+and a positive step always grows the focused window:
+
+- Along the master split, the tag's master ratio moves. It rises when a master
+  window has focus and falls when a stack window has focus.
+- Across it, the focused window takes space from the other windows in its
+  master or stack group. Each window carries a `:tile-weight`; a group divides
+  its extent in proportion to its members' weights, so equal weights give the
+  equal split. `center-tile` treats its left and right stacks as separate
+  groups.
+
+| Layout | `resize-width` | `resize-height` |
+| --- | --- | --- |
+| `tile`, `center-tile`, `right-tile`, `tgmix` (up to three windows) | master ratio | group share |
+| `vertical-tile` | group share | master ratio |
+| `deck` | master ratio | no-op |
+| `vertical-deck` | no-op | master ratio |
+| `grid`, `vertical-grid`, `monocle`, `spiral`, `tgmix` (four or more) | no-op | no-op |
+
+The master ratio needs a stack to move against, and a group share needs a
+second window in the group; otherwise the command does nothing. Fullscreen and
+maximized windows are left alone. A share stays between 5% and 95% of its
+group. Tile weights are separate from the scroller's width and height
+proportions and survive live reload.
 
 Triad's native `i3` layout provides the i3/Sway-style manual split
 substrate. Nim owns split commands, insertion, ordered containers, child

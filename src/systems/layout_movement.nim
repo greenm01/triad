@@ -12,7 +12,7 @@ proc projectionWindowId(model: Model, winId: WindowId): rv.ProjectionWindowId =
     return rv.ProjectionWindowId(uint32(winOpt.get().externalId))
   0'u32
 
-proc visibleTiledWindowOrder(model: Model, tagId: TagId): seq[WindowId] =
+proc visibleTiledWindowOrder*(model: Model, tagId: TagId): seq[WindowId] =
   for _, column in model.columnsOnTagWithId(tagId):
     for winId, win in model.windowsOnColumnWithId(column.id):
       if win.windowAdmitted() and not win.isFloating and not win.isMinimized and

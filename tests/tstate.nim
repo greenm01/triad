@@ -55,13 +55,12 @@ proc baseConfig(): Config =
       layoutCycle: @[LayoutMode.Scroller, LayoutMode.Deck, LayoutMode.Grid],
     ),
     workspaces: WorkspaceConfig(defaultCount: 3),
-    tagRules:
-      @[
-        TagRule(tagId: 1, name: "main"),
-        TagRule(
-          tagId: 2, name: "web", defaultLayoutSet: true, defaultLayout: LayoutMode.Grid
-        ),
-      ],
+    tagRules: @[
+      TagRule(tagId: 1, name: "main"),
+      TagRule(
+        tagId: 2, name: "web", defaultLayoutSet: true, defaultLayout: LayoutMode.Grid
+      ),
+    ],
     hotkeyOverlay: HotkeyOverlayConfig(skipAtStartup: true),
     terminal: TerminalConfig(command: @["foot"]),
   )
@@ -246,15 +245,14 @@ suite "Runtime state primitives":
     let config = baseConfig()
     var pure = initRuntimeStateFromConfig(config).model
     var inPlace = initRuntimeStateFromConfig(config).model
-    let messages =
-      @[
-        Msg(kind: MsgKind.WlWindowCreated, windowId: 10, appId: "kitty", title: "one"),
-        Msg(kind: MsgKind.WlWindowAppId, appIdWindowId: 10, updatedAppId: "foot"),
-        Msg(kind: MsgKind.WlWindowTitle, titleWindowId: 10, updatedTitle: "two"),
-        Msg(kind: MsgKind.CmdSwitchLayout),
-        Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 2),
-        Msg(kind: MsgKind.WlWindowDestroyed, destroyedId: 10),
-      ]
+    let messages = @[
+      Msg(kind: MsgKind.WlWindowCreated, windowId: 10, appId: "kitty", title: "one"),
+      Msg(kind: MsgKind.WlWindowAppId, appIdWindowId: 10, updatedAppId: "foot"),
+      Msg(kind: MsgKind.WlWindowTitle, titleWindowId: 10, updatedTitle: "two"),
+      Msg(kind: MsgKind.CmdSwitchLayout),
+      Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 2),
+      Msg(kind: MsgKind.WlWindowDestroyed, destroyedId: 10),
+    ]
 
     for msg in messages:
       let (next, pureEffects) = pure.update(msg)
@@ -312,7 +310,8 @@ suite "Runtime state primitives":
     var drained: char
     discard read(pipeFds[0], addr drained, 1)
     check write(pipeFds[1], addr marker, 1) == 1
-    let switchReady = fds.waitForRuntimeEventFds(-1, -1, [int32(pipeFds[0])], -1, -1, 10)
+    let switchReady =
+      fds.waitForRuntimeEventFds(-1, -1, [int32(pipeFds[0])], -1, -1, 10)
     check switchReady.switchReady
     check not switchReady.asyncReady
     check not switchReady.waylandReady
@@ -323,9 +322,8 @@ suite "Runtime state primitives":
       closeRuntimeEventSource(source)
     check source.setTimer(10'i64)
     var fds: seq[TPollfd]
-    let ready = fds.waitForRuntimeEventFds(
-      -1, -1, [], source.fd(), source.timerFd(), 1000
-    )
+    let ready =
+      fds.waitForRuntimeEventFds(-1, -1, [], source.fd(), source.timerFd(), 1000)
     check (ready.runtimeReady or ready.timerReady) and not ready.switchReady
 
   test "types modules stay data-only":
@@ -548,11 +546,10 @@ suite "Runtime state primitives":
 
   test "hotkey overlay renderer produces bounded ARGB buffers":
     let screen = Rect(x: 0, y: 0, w: 800, h: 600)
-    let rows =
-      @[
-        HotkeyOverlayRow(key: "Super+1", label: "Workspace 1"),
-        HotkeyOverlayRow(key: "Super+Shift+/", label: "Show hotkeys"),
-      ]
+    let rows = @[
+      HotkeyOverlayRow(key: "Super+1", label: "Workspace 1"),
+      HotkeyOverlayRow(key: "Super+Shift+/", label: "Show hotkeys"),
+    ]
     let rendered = renderHotkeyOverlayBuffer(rows, screen, 2)
     let bytes = argbBytes(rendered.pixels)
 
@@ -618,7 +615,8 @@ suite "Runtime state primitives":
     var issues: seq[string]
     for i in 1 .. 8:
       issues.add("~/.config/triad/config.kdl:" & $i & ":3: bad bind " & $i)
-    let rendered = renderConfigErrorBuffer(screen, "Config error: kept the running config", issues)
+    let rendered =
+      renderConfigErrorBuffer(screen, "Config error: kept the running config", issues)
     let placement = configErrorPlacement(screen, rendered.width, rendered.height)
 
     check rendered.width >= 420
@@ -704,13 +702,12 @@ suite "Runtime state primitives":
       ),
       ringWidth: 2,
       ringColor: 0x101112ff'u32,
-      tabs:
-        @[
-          pv.ProjectedFrameTab(windowId: 10, title: "Term", appId: "foot"),
-          pv.ProjectedFrameTab(
-            windowId: 11, title: "Browser", appId: "firefox", active: true
-          ),
-        ],
+      tabs: @[
+        pv.ProjectedFrameTab(windowId: 10, title: "Term", appId: "foot"),
+        pv.ProjectedFrameTab(
+          windowId: 11, title: "Browser", appId: "firefox", active: true
+        ),
+      ],
     )
     let rendered = renderFrameTabBarBuffer(bar)
     check rendered.width == 124
@@ -1072,17 +1069,15 @@ suite "Runtime state primitives":
 
   test "custom layout command stores custom selection with fallback":
     var config = baseConfig()
-    config.janet.layouts =
-      @[
-        JanetLayoutConfig(
-          id: janetLayoutId("spiral"), fallback: builtinSelection(LayoutMode.Grid)
-        )
-      ]
-    config.layout.layoutSelections =
-      @[
-        builtinSelection(LayoutMode.Scroller),
-        customSelection(janetLayoutId("spiral"), LayoutMode.Grid),
-      ]
+    config.janet.layouts = @[
+      JanetLayoutConfig(
+        id: janetLayoutId("spiral"), fallback: builtinSelection(LayoutMode.Grid)
+      )
+    ]
+    config.layout.layoutSelections = @[
+      builtinSelection(LayoutMode.Scroller),
+      customSelection(janetLayoutId("spiral"), LayoutMode.Grid),
+    ]
     config.layout.layoutCycle = @[LayoutMode.Scroller, LayoutMode.Grid]
     var model = initRuntimeStateFromConfig(config).model
 
@@ -1107,12 +1102,11 @@ suite "Runtime state primitives":
 
   test "custom layout projection uses Janet geometry callback":
     var config = baseConfig()
-    config.janet.layouts =
-      @[
-        JanetLayoutConfig(
-          id: janetLayoutId("spiral"), fallback: builtinSelection(LayoutMode.Grid)
-        )
-      ]
+    config.janet.layouts = @[
+      JanetLayoutConfig(
+        id: janetLayoutId("spiral"), fallback: builtinSelection(LayoutMode.Grid)
+      )
+    ]
     var model = initRuntimeStateFromConfig(config).model
     let (withFirst, _) = model.update(Msg(kind: MsgKind.WlWindowCreated, windowId: 10))
     model = withFirst
@@ -1129,17 +1123,16 @@ suite "Runtime state primitives":
         layoutId: context.layoutId,
         outcome: JanetLayoutOutcome.Applied,
         outputTargetKind: JanetLayoutTargetKind.Frame,
-        instructions:
-          @[
-            pv.RenderInstruction(
-              windowId: pv.ProjectionWindowId(10),
-              geom: pv.Rect(x: 1, y: 2, w: 300, h: 400),
-            ),
-            pv.RenderInstruction(
-              windowId: pv.ProjectionWindowId(11),
-              geom: pv.Rect(x: 301, y: 2, w: 300, h: 400),
-            ),
-          ],
+        instructions: @[
+          pv.RenderInstruction(
+            windowId: pv.ProjectionWindowId(10),
+            geom: pv.Rect(x: 1, y: 2, w: 300, h: 400),
+          ),
+          pv.RenderInstruction(
+            windowId: pv.ProjectionWindowId(11),
+            geom: pv.Rect(x: 301, y: 2, w: 300, h: 400),
+          ),
+        ],
       )
 
     let projection = model.layoutProjection(customEval)
@@ -2006,13 +1999,12 @@ suite "Runtime state primitives":
 
   test "custom Janet layout can project over split-tree substrate":
     var config = baseConfig()
-    config.janet.layouts =
-      @[
-        JanetLayoutConfig(
-          id: janetLayoutId("split-policy"),
-          fallback: nativeSelection(nativeLayoutId("i3"), LayoutMode.Scroller),
-        )
-      ]
+    config.janet.layouts = @[
+      JanetLayoutConfig(
+        id: janetLayoutId("split-policy"),
+        fallback: nativeSelection(nativeLayoutId("i3"), LayoutMode.Scroller),
+      )
+    ]
     var model = initRuntimeStateFromConfig(config).model
     model.applyMsg(
       Msg(kind: MsgKind.WlOutputDimensions, outputId: 0, width: 1000, height: 700)
@@ -2030,17 +2022,16 @@ suite "Runtime state primitives":
         layoutId: context.layoutId,
         outcome: JanetLayoutOutcome.Applied,
         outputTargetKind: JanetLayoutTargetKind.SplitNode,
-        instructions:
-          @[
-            pv.RenderInstruction(
-              windowId: pv.ProjectionWindowId(10),
-              geom: pv.Rect(x: 0, y: 0, w: 500, h: 700),
-            ),
-            pv.RenderInstruction(
-              windowId: pv.ProjectionWindowId(11),
-              geom: pv.Rect(x: 500, y: 0, w: 500, h: 700),
-            ),
-          ],
+        instructions: @[
+          pv.RenderInstruction(
+            windowId: pv.ProjectionWindowId(10),
+            geom: pv.Rect(x: 0, y: 0, w: 500, h: 700),
+          ),
+          pv.RenderInstruction(
+            windowId: pv.ProjectionWindowId(11),
+            geom: pv.Rect(x: 500, y: 0, w: 500, h: 700),
+          ),
+        ],
       )
 
     let projection = model.layoutProjection(customEval)
@@ -3004,14 +2995,12 @@ suite "Runtime state primitives":
     var notionFrame = initRuntimeStateFromConfig(
       block:
         var config = baseConfig()
-        config.janet.layouts =
-          @[
-            JanetLayoutConfig(
-              id: janetLayoutId("notion"),
-              fallback:
-                nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
-            )
-          ]
+        config.janet.layouts = @[
+          JanetLayoutConfig(
+            id: janetLayoutId("notion"),
+            fallback: nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
+          )
+        ]
         config
     ).model
     let (notionOutput, _) = notionFrame.update(
@@ -3067,14 +3056,13 @@ suite "Runtime state primitives":
         block:
           var config = baseConfig()
           config.layout.borderWidth = 2
-          config.janet.layouts =
-            @[
-              JanetLayoutConfig(
-                id: janetLayoutId("notion"),
-                fallback:
-                  nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
-              )
-            ]
+          config.janet.layouts = @[
+            JanetLayoutConfig(
+              id: janetLayoutId("notion"),
+              fallback:
+                nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
+            )
+          ]
           config
       ).model
       notionSplit.applyMsg(
@@ -3157,8 +3145,8 @@ suite "Runtime state primitives":
       )
       check wrongOccupiedFrame != tc.NullFrameId
       check mismatchedFrameFocus
-      .tagData(mismatchedFrameFocus.activeTag)
-      .get().focusedWindow == rightFrameFocus
+        .tagData(mismatchedFrameFocus.activeTag)
+        .get().focusedWindow == rightFrameFocus
       mismatchedFrameFocus.tags.mEntity(mismatchedFrameFocus.activeTag).focusedFrame =
         wrongOccupiedFrame
       let (repairedFocus, _) = mismatchedFrameFocus.update(
@@ -3166,8 +3154,8 @@ suite "Runtime state primitives":
       )
       mismatchedFrameFocus = repairedFocus
       check mismatchedFrameFocus
-      .tagData(mismatchedFrameFocus.activeTag)
-      .get().focusedWindow == tc.WindowId(1)
+        .tagData(mismatchedFrameFocus.activeTag)
+        .get().focusedWindow == tc.WindowId(1)
 
     var emptyFrame = initRuntimeStateFromConfig(baseConfig()).model
     let (emptyOutput, _) = emptyFrame.update(
@@ -3346,13 +3334,12 @@ suite "Runtime state primitives":
 
   test "custom layout with frame-tree fallback receives frame rects and falls back native":
     var config = baseConfig()
-    config.janet.layouts =
-      @[
-        JanetLayoutConfig(
-          id: janetLayoutId("frame-custom"),
-          fallback: nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
-        )
-      ]
+    config.janet.layouts = @[
+      JanetLayoutConfig(
+        id: janetLayoutId("frame-custom"),
+        fallback: nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
+      )
+    ]
     var model = initRuntimeStateFromConfig(config).model
     let (withOutput, _) = model.update(
       Msg(kind: MsgKind.WlOutputDimensions, outputId: 0, width: 1000, height: 700)
@@ -3379,17 +3366,16 @@ suite "Runtime state primitives":
         layoutId: context.layoutId,
         outcome: JanetLayoutOutcome.Applied,
         outputTargetKind: JanetLayoutTargetKind.Frame,
-        instructions:
-          @[
-            pv.RenderInstruction(
-              windowId: pv.ProjectionWindowId(10),
-              geom: pv.Rect(x: 5, y: 6, w: 300, h: 400),
-            ),
-            pv.RenderInstruction(
-              windowId: pv.ProjectionWindowId(12),
-              geom: pv.Rect(x: 305, y: 6, w: 300, h: 400),
-            ),
-          ],
+        instructions: @[
+          pv.RenderInstruction(
+            windowId: pv.ProjectionWindowId(10),
+            geom: pv.Rect(x: 5, y: 6, w: 300, h: 400),
+          ),
+          pv.RenderInstruction(
+            windowId: pv.ProjectionWindowId(12),
+            geom: pv.Rect(x: 305, y: 6, w: 300, h: 400),
+          ),
+        ],
       )
 
     var projection = model.layoutProjection(customEval)
@@ -3424,13 +3410,12 @@ suite "Runtime state primitives":
 
   test "notion re-entry imports tiled windows as one tabbed frame":
     var config = baseConfig()
-    config.janet.layouts =
-      @[
-        JanetLayoutConfig(
-          id: janetLayoutId("notion"),
-          fallback: nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
-        )
-      ]
+    config.janet.layouts = @[
+      JanetLayoutConfig(
+        id: janetLayoutId("notion"),
+        fallback: nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
+      )
+    ]
     var model = initRuntimeStateFromConfig(config).model
     model.applyMsg(
       Msg(kind: MsgKind.WlOutputDimensions, outputId: 0, width: 1000, height: 700)
@@ -3485,13 +3470,12 @@ suite "Runtime state primitives":
 
   test "notion re-entry imports stale empty frame focus into tabbed frame":
     var config = baseConfig()
-    config.janet.layouts =
-      @[
-        JanetLayoutConfig(
-          id: janetLayoutId("notion"),
-          fallback: nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
-        )
-      ]
+    config.janet.layouts = @[
+      JanetLayoutConfig(
+        id: janetLayoutId("notion"),
+        fallback: nativeSelection(nativeLayoutId("frame-tree"), LayoutMode.Scroller),
+      )
+    ]
     var model = initRuntimeStateFromConfig(config).model
     model.applyMsg(
       Msg(kind: MsgKind.WlOutputDimensions, outputId: 0, width: 1000, height: 700)
@@ -3569,14 +3553,13 @@ suite "Runtime state primitives":
     var config = baseConfig()
     config.layoutSwitchToast.enabled = true
     config.layoutSwitchToast.timeoutMs = 900
-    config.janet.layouts =
-      @[
-        JanetLayoutConfig(
-          id: janetLayoutId("notion"),
-          fallback:
-            nativeSelection(nativeLayoutId(FrameTreeLayoutId), LayoutMode.Scroller),
-        )
-      ]
+    config.janet.layouts = @[
+      JanetLayoutConfig(
+        id: janetLayoutId("notion"),
+        fallback:
+          nativeSelection(nativeLayoutId(FrameTreeLayoutId), LayoutMode.Scroller),
+      )
+    ]
     var model = initRuntimeStateFromConfig(config).model
 
     let (setNotion, _) = model.update(
@@ -3609,11 +3592,10 @@ suite "Runtime state primitives":
     var config = baseConfig()
     config.layoutSwitchToast.enabled = true
     config.layoutSwitchToast.timeoutMs = 900
-    config.layout.layoutSelections =
-      @[
-        builtinSelection(LayoutMode.Scroller),
-        nativeSelection(nativeLayoutId("i3"), LayoutMode.Scroller),
-      ]
+    config.layout.layoutSelections = @[
+      builtinSelection(LayoutMode.Scroller),
+      nativeSelection(nativeLayoutId("i3"), LayoutMode.Scroller),
+    ]
     var model = initRuntimeStateFromConfig(config).model
 
     let (cycled, _) = model.update(Msg(kind: MsgKind.CmdSwitchLayout))
@@ -3654,15 +3636,14 @@ suite "Runtime state primitives":
       layout:
         LayoutConfig(gaps: 30, layoutCycle: @[LayoutMode.Monocle, LayoutMode.Deck]),
       workspaces: WorkspaceConfig(defaultCount: 4),
-      tagRules:
-        @[
-          TagRule(
-            tagId: 1,
-            name: "renamed",
-            defaultLayoutSet: true,
-            defaultLayout: LayoutMode.Monocle,
-          )
-        ],
+      tagRules: @[
+        TagRule(
+          tagId: 1,
+          name: "renamed",
+          defaultLayoutSet: true,
+          defaultLayout: LayoutMode.Monocle,
+        )
+      ],
     )
     check state.applyRuntimeConfig(reloaded)
 
@@ -3690,15 +3671,14 @@ suite "Runtime state primitives":
       currentViewportXOffset: 280.0,
       targetViewportYOffset: 40.0,
       currentViewportYOffset: 20.0,
-      columns:
-        @[
-          RestoredColumnState(
-            windows: @[50'u32],
-            widthProportion: 0.75,
-            scrollerSingleProportion: 0.55,
-            isFullWidth: true,
-          )
-        ],
+      columns: @[
+        RestoredColumnState(
+          windows: @[50'u32],
+          widthProportion: 0.75,
+          scrollerSingleProportion: 0.55,
+          isFullWidth: true,
+        )
+      ],
       masterCount: 1,
       masterSplitRatio: 0.5,
     )
@@ -3708,6 +3688,7 @@ suite "Runtime state primitives":
       title: "Browser",
       widthProportion: 0.75,
       heightProportion: 0.8,
+      tileWeight: 1.5,
       isFloating: true,
       floatingGeom: Rect(x: 100, y: 80, w: 640, h: 480),
       manualFloatingPosition: true,
@@ -3752,6 +3733,7 @@ suite "Runtime state primitives":
     check snapshot.windows[0].floatingGeom == Rect(x: 100, y: 80, w: 640, h: 480)
     let restoredWinId = state.model.windowForExternal(ExternalWindowId(50))
     check state.model.windowData(restoredWinId).get().manualFloatingPosition
+    check state.model.windowData(restoredWinId).get().tileWeight == 1.5'f32
     let restoredTagId = state.model.tagForSlot(2)
     let restoredColumnId = state.model.columnAt(restoredTagId, 0)
     check state.model.columnData(restoredColumnId).get().scrollerSingleProportion ==

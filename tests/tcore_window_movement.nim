@@ -214,6 +214,39 @@ proc stackWindowThreeIntoTwoRow(model: var Model) =
   check third.columnId == second.columnId
   check model.activeTiledOrder() == @[2'u32, 1, 3]
 
+proc tiledResizeModel(layoutId: string, count: uint32): Model =
+  result = directionalModel(LayoutMode.Scroller, count)
+  result.applyMsg(
+    Msg(kind: MsgKind.CmdSetCustomLayout, customLayout: janetLayoutId(layoutId))
+  )
+  result.applyMsg(Msg(kind: MsgKind.CmdSetMasterRatio, ratio: 0.5'f32))
+
+proc activeMasterRatio(model: Model): float32 =
+  model.tagData(model.activeTag).get().masterSplitRatio
+
+proc tileWeight(model: Model, externalId: uint32): float32 =
+  model.modelWindow(externalId).effectiveTileWeight()
+
+proc resizeHeightMsg(delta: float32): Msg =
+  Msg(kind: MsgKind.CmdResizeHeight, deltaH: delta)
+
+proc resizeWidthMsg(delta: float32): Msg =
+  Msg(kind: MsgKind.CmdResizeWidth, deltaW: delta)
+
+proc columnFillsHeight(model: Model, ids: openArray[uint32]): bool =
+  ## True when the windows stack top to bottom and fill the usable height.
+  let usable = model.primaryScreen().h - 2 * model.outerGaps
+  var total = 0'i32
+  for i, id in ids:
+    let geom = model.instructionGeom(id)
+    if geom.h <= 0:
+      return false
+    if i > 0:
+      let above = model.instructionGeom(ids[i - 1])
+      total += geom.y - (above.y + above.h)
+    total += geom.h
+  abs(total - usable) <= int32(ids.len)
+
 suite "Core Runtime Logic: window movement":
   test "Pointer drag can toggle tiled window to floating on release":
     var model = cameraModel()
@@ -2595,6 +2628,294 @@ suite "Core Runtime Logic: window movement":
 
     check model.tagData(model.activeTag).get().masterSplitRatio > beforeRatio
     check model.instructionGeom(1).h > beforeGeom.h
+
+  test "Keyboard resize grows the focused master in bundled tile layout":
+    var model = tiledResizeModel("tile", 2)
+    model.focusExternal(1)
+    let beforeRatio = model.activeMasterRatio()
+    let beforeGeom = model.instructionGeom(1)
+
+    discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: 0.1'f32))
+
+    check abs(model.activeMasterRatio() - (beforeRatio + 0.1'f32)) < 0.001'f32
+    check model.instructionGeom(1).w > beforeGeom.w
+
+    discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: -0.1'f32))
+
+    check abs(model.activeMasterRatio() - beforeRatio) < 0.001'f32
+    check model.instructionGeom(1).w == beforeGeom.w
+
+  test "Keyboard resize grows the focused stack window in bundled tile layout":
+    var model = tiledResizeModel("tile", 2)
+    model.focusExternal(2)
+    let beforeRatio = model.activeMasterRatio()
+    let beforeGeom = model.instructionGeom(2)
+
+    discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: 0.1'f32))
+
+    check abs(model.activeMasterRatio() - (beforeRatio - 0.1'f32)) < 0.001'f32
+    check model.instructionGeom(2).w > beforeGeom.w
+
+  test "Keyboard resize grows the focused master in horizontal master layouts":
+    for layoutId in ["deck", "center-tile", "right-tile", "tgmix"]:
+      var model = tiledResizeModel(layoutId, 2)
+      model.focusExternal(1)
+      let beforeRatio = model.activeMasterRatio()
+      let beforeGeom = model.instructionGeom(1)
+
+      discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: 0.1'f32))
+
+      checkpoint layoutId
+      check model.activeMasterRatio() > beforeRatio
+      check model.instructionGeom(1).w > beforeGeom.w
+
+  test "Keyboard resize follows the split axis in vertical master layouts":
+    for layoutId in ["vertical-tile", "vertical-deck"]:
+      var model = tiledResizeModel(layoutId, 2)
+      model.focusExternal(1)
+      let beforeRatio = model.activeMasterRatio()
+      let beforeGeom = model.instructionGeom(1)
+
+      discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: 0.1'f32))
+
+      checkpoint layoutId
+      check model.activeMasterRatio() == beforeRatio
+
+      discard model.updateModel(Msg(kind: MsgKind.CmdResizeHeight, deltaH: 0.1'f32))
+
+      check model.activeMasterRatio() > beforeRatio
+      check model.instructionGeom(1).h > beforeGeom.h
+
+  test "Keyboard resize-height leaves horizontal master split alone":
+    var model = tiledResizeModel("tile", 2)
+    model.focusExternal(1)
+    let beforeRatio = model.activeMasterRatio()
+
+    discard model.updateModel(Msg(kind: MsgKind.CmdResizeHeight, deltaH: 0.1'f32))
+
+    check model.activeMasterRatio() == beforeRatio
+
+  test "Keyboard resize is a no-op in layouts without a master split":
+    for layoutId in ["grid", "vertical-grid", "monocle", "spiral"]:
+      var model = tiledResizeModel(layoutId, 2)
+      model.focusExternal(1)
+      let beforeRatio = model.activeMasterRatio()
+
+      discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: 0.1'f32))
+      discard model.updateModel(Msg(kind: MsgKind.CmdResizeHeight, deltaH: 0.1'f32))
+
+      checkpoint layoutId
+      check model.activeMasterRatio() == beforeRatio
+
+  test "Keyboard resize is a no-op in tile layout without a stack":
+    var model = tiledResizeModel("tile", 1)
+    model.focusExternal(1)
+    let beforeRatio = model.activeMasterRatio()
+
+    discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: 0.1'f32))
+
+    check model.activeMasterRatio() == beforeRatio
+
+  test "Keyboard resize clamps the master split":
+    var model = tiledResizeModel("tile", 2)
+    model.focusExternal(1)
+
+    for _ in 0 ..< 4:
+      discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: 0.5'f32))
+    check model.activeMasterRatio() == 0.95'f32
+
+    for _ in 0 ..< 4:
+      discard model.updateModel(Msg(kind: MsgKind.CmdResizeWidth, deltaW: -0.5'f32))
+    check model.activeMasterRatio() == 0.05'f32
+
+  test "Keyboard resize-height grows a stack window against its group":
+    var model = tiledResizeModel("tile", 3)
+    model.focusExternal(2)
+    let ratio = model.activeMasterRatio()
+    let before2 = model.instructionGeom(2)
+    let before3 = model.instructionGeom(3)
+    check before2.h == before3.h
+
+    discard model.updateModel(resizeHeightMsg(0.2'f32))
+
+    check model.activeMasterRatio() == ratio
+    check model.instructionGeom(2).h > before2.h
+    check model.instructionGeom(3).h < before3.h
+    check model.columnFillsHeight([2'u32, 3])
+    check abs(model.tileWeight(2) + model.tileWeight(3) - 2.0'f32) < 0.001'f32
+    check abs(model.tileWeight(2) / 2.0'f32 - 0.7'f32) < 0.001'f32
+
+    discard model.updateModel(resizeHeightMsg(-0.2'f32))
+
+    check abs(model.tileWeight(2) - 1.0'f32) < 0.001'f32
+    check abs(model.instructionGeom(2).h - before2.h) <= 1
+
+  test "Keyboard resize-height grows a master window against its group":
+    var model = tiledResizeModel("tile", 4)
+    model.applyMsg(Msg(kind: MsgKind.CmdSetMasterCount, count: 2))
+    model.focusExternal(1)
+    let before1 = model.instructionGeom(1)
+    let before3 = model.instructionGeom(3)
+
+    discard model.updateModel(resizeHeightMsg(0.2'f32))
+
+    check model.instructionGeom(1).h > before1.h
+    check model.instructionGeom(2).h < before1.h
+    check model.instructionGeom(3) == before3
+    check model.columnFillsHeight([1'u32, 2])
+    check model.modelWindow(3).tileWeight == 0.0'f32
+
+  test "Keyboard in-group resize needs a second window in the group":
+    var model = tiledResizeModel("tile", 2)
+    for id in [1'u32, 2]:
+      model.focusExternal(id)
+      let before = model.instructionGeom(id)
+      discard model.updateModel(resizeHeightMsg(0.2'f32))
+      check model.modelWindow(id).tileWeight == 0.0'f32
+      check model.instructionGeom(id) == before
+
+  test "Keyboard in-group resize clamps the window share":
+    var model = tiledResizeModel("tile", 4)
+    model.focusExternal(2)
+
+    for _ in 0 ..< 4:
+      discard model.updateModel(resizeHeightMsg(0.5'f32))
+    check abs(model.tileWeight(2) / 3.0'f32 - 0.95'f32) < 0.001'f32
+    check model.columnFillsHeight([2'u32, 3, 4])
+
+    for _ in 0 ..< 4:
+      discard model.updateModel(resizeHeightMsg(-0.5'f32))
+    check abs(model.tileWeight(2) / 3.0'f32 - 0.05'f32) < 0.001'f32
+    check model.columnFillsHeight([2'u32, 3, 4])
+
+  test "Keyboard in-group resize keeps to one side of center-tile":
+    var model = tiledResizeModel("center-tile", 5)
+    model.focusExternal(2)
+    let sameSide = model.instructionGeom(4)
+    let otherSide = [model.instructionGeom(3), model.instructionGeom(5)]
+    check model.instructionGeom(2).x == sameSide.x
+
+    discard model.updateModel(resizeHeightMsg(0.2'f32))
+
+    check model.instructionGeom(2).h > sameSide.h
+    check model.instructionGeom(4).h < sameSide.h
+    check model.instructionGeom(3) == otherSide[0]
+    check model.instructionGeom(5) == otherSide[1]
+    check model.columnFillsHeight([2'u32, 4])
+
+  test "Keyboard resize grows a right-tile stack window on both axes":
+    var model = tiledResizeModel("right-tile", 3)
+    model.focusExternal(2)
+    let before = model.instructionGeom(2)
+
+    discard model.updateModel(resizeWidthMsg(0.1'f32))
+    discard model.updateModel(resizeHeightMsg(0.2'f32))
+
+    check model.instructionGeom(2).w > before.w
+    check model.instructionGeom(2).h > before.h
+    check model.columnFillsHeight([2'u32, 3])
+
+  test "Keyboard resize-width grows a vertical-tile stack window in its row":
+    var model = tiledResizeModel("vertical-tile", 3)
+    model.focusExternal(2)
+    let ratio = model.activeMasterRatio()
+    let before2 = model.instructionGeom(2)
+    let before3 = model.instructionGeom(3)
+
+    discard model.updateModel(resizeWidthMsg(0.2'f32))
+
+    check model.activeMasterRatio() == ratio
+    check model.instructionGeom(2).w > before2.w
+    check model.instructionGeom(3).w < before3.w
+    check model.instructionGeom(2).h == before2.h
+
+  test "Keyboard in-group resize is a no-op in deck layouts":
+    for layoutId in ["deck", "vertical-deck"]:
+      var model = tiledResizeModel(layoutId, 3)
+      model.applyMsg(Msg(kind: MsgKind.CmdSetMasterCount, count: 2))
+      model.focusExternal(1)
+
+      discard model.updateModel(resizeHeightMsg(0.2'f32))
+      discard model.updateModel(resizeWidthMsg(0.2'f32))
+
+      checkpoint layoutId
+      for id in [1'u32, 2, 3]:
+        check model.modelWindow(id).tileWeight == 0.0'f32
+
+  test "Keyboard resize leaves fullscreen and maximized tiled windows alone":
+    var maximized = tiledResizeModel("tile", 3)
+    maximized.focusExternal(2)
+    discard maximized.updateModel(Msg(kind: MsgKind.CmdToggleMaximized))
+    check maximized.modelWindow(2).isMaximized
+    var fullscreen = tiledResizeModel("tile", 3)
+    fullscreen.focusExternal(2)
+    discard fullscreen.updateModel(Msg(kind: MsgKind.CmdToggleFullscreen))
+    check fullscreen.modelWindow(2).isFullscreen
+
+    var models = [maximized, fullscreen]
+    for model in models.mitems:
+      let ratio = model.activeMasterRatio()
+      discard model.updateModel(resizeWidthMsg(0.1'f32))
+      discard model.updateModel(resizeHeightMsg(0.2'f32))
+      check model.activeMasterRatio() == ratio
+      check model.modelWindow(2).tileWeight == 0.0'f32
+
+  test "Tile weights give a new group member an average share":
+    var model = tiledResizeModel("tile", 3)
+    model.focusExternal(2)
+    discard model.updateModel(resizeHeightMsg(0.2'f32))
+
+    model.applyMsg(Msg(kind: MsgKind.CmdSetMasterCount, count: 2))
+
+    # Window 2 joined window 1 in the master group; window 1 has no weight set.
+    check model.modelWindow(1).tileWeight == 0.0'f32
+    check model.instructionGeom(2).h > model.instructionGeom(1).h
+    check model.columnFillsHeight([1'u32, 2])
+
+  test "Tiled pointer resize grows a stack window against its group":
+    var model = tiledResizeModel("tile", 3)
+    let before2 = model.instructionGeom(2)
+    let before3 = model.instructionGeom(3)
+    let startX = before2.x + before2.w div 2
+    let startY = before2.y + before2.h - 1
+
+    check model.beginPointerResize(ExternalWindowId(2), 0'u32, startX, startY)
+    check model.applyPointerDelta(0, 60)
+    discard model.finishPointerOp()
+
+    check model.instructionGeom(2).h > before2.h
+    check model.instructionGeom(3).h < before3.h
+    check model.columnFillsHeight([2'u32, 3])
+
+  test "Tiled pointer resize rejects an edge with nothing to resize against":
+    var model = tiledResizeModel("tile", 2)
+    let geom = model.instructionGeom(2)
+
+    check not model.beginPointerResize(
+      ExternalWindowId(2), 0'u32, geom.x + geom.w div 2, geom.y + geom.h - 1
+    )
+
+  test "Tile weight survives runtime preservation and live restore":
+    var model = tiledResizeModel("tile", 3)
+    model.focusExternal(2)
+    discard model.updateModel(resizeHeightMsg(0.2'f32))
+    let weight = model.modelWindow(2).tileWeight
+    check weight > 1.0'f32
+
+    let restore = parseLiveRestoreJson(model.liveRestoreJson()).get()
+    check restore.windows[2].tileWeight == weight
+
+    let winId = model.windowForExternal(ExternalWindowId(1))
+    check model.setWindowRestoredState(winId, restoredWindowData(restore.windows[2]))
+    check model.modelWindow(1).tileWeight == weight
+
+    check model.setWindowRestoredState(
+      winId, RestoredWindowData(tileWeight: float32(NaN))
+    )
+    check model.modelWindow(1).tileWeight == 0.0'f32
+    check not model.setWindowTileWeight(winId, -1.0'f32)
+    check model.setWindowTileWeight(winId, 1000.0'f32)
+    check model.modelWindow(1).tileWeight == 100.0'f32
 
   test "Bundled Janet move-only layouts reject tiled pointer resize":
     for layoutId in ["grid", "vertical-grid", "monocle", "spiral"]:

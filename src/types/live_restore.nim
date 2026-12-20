@@ -21,6 +21,7 @@ type
     identifier*: string
     widthProportion*: float32
     heightProportion*: float32
+    tileWeight*: float32
     isFloating*: bool
     isFullscreen*: bool
     isMaximized*: bool

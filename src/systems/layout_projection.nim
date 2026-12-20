@@ -252,6 +252,7 @@ proc runtimeWindowTable(
       appId: win.appId,
       widthProportion: win.widthProportion,
       heightProportion: win.heightProportion,
+      tileWeight: win.effectiveTileWeight(),
       isFloating: win.isFloating,
       isFullscreen: win.isFullscreen,
       isMaximized: win.isMaximized,

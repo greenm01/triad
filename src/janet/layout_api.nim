@@ -127,11 +127,12 @@ proc windowExpr(window: rv.ProjectedWindow): string =
   "{:id " & $window.id & " :pid " & $window.pid & " :title " & window.title.escaped() &
     " :app-id " & window.appId.escaped() & " :width-proportion " &
     $window.widthProportion & " :height-proportion " & $window.heightProportion &
-    " :floating " & window.isFloating.boolValue() & " :fullscreen " &
-    window.isFullscreen.boolValue() & " :maximized " & window.isMaximized.boolValue() &
-    " :minimized " & window.isMinimized.boolValue() & " :sticky " &
-    window.isSticky.boolValue() & " :overlay " & window.isOverlay.boolValue() &
-    " :unmanaged-global " & window.isUnmanagedGlobal.boolValue() & " :fullscreen-output " &
+    " :tile-weight " & $window.tileWeight & " :floating " & window.isFloating.boolValue() &
+    " :fullscreen " & window.isFullscreen.boolValue() & " :maximized " &
+    window.isMaximized.boolValue() & " :minimized " & window.isMinimized.boolValue() &
+    " :sticky " & window.isSticky.boolValue() & " :overlay " &
+    window.isOverlay.boolValue() & " :unmanaged-global " &
+    window.isUnmanagedGlobal.boolValue() & " :fullscreen-output " &
     $window.fullscreenOutput & " :parent-id " & $window.parentId & " :identifier " &
     window.identifier.escaped() & " :actual-w " & $window.actualW & " :actual-h " &
     $window.actualH & " :min-width " & $window.minWidth & " :min-height " &

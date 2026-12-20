@@ -371,6 +371,12 @@ or into another column stack using the nearest insertion gap, including visible
 scroller workspaces on other outputs. Native layouts support tiled drag targets
 and split-ratio resize from window edges.
 
+In the bundled master-stack layouts (`tile`, `right-tile`, `center-tile`,
+`vertical-tile`, the decks), dragging a window edge resizes exactly as
+`resize-width` and `resize-height` do: an edge on the master split moves the
+master ratio, and an edge shared with a neighbour in the same master or stack
+group changes that window's share of the group.
+
 The move and resize pointer bindings also carry the expected gesture behavior:
 right-click while moving toggles whether the dragged window will drop as tiled or
 floating, and double-clicking a tiled resize edge triggers the resize-edge
