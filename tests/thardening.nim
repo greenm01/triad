@@ -1458,7 +1458,8 @@ bindings {
     check rows[4].label == "more…"
     check model.keySequenceHintTitle() == "Super + O …"
     check model.hotkeyOverlayRows().anyIt(
-      it.key == "Super + O, S" and it.label == "Take a Screenshot"
+      it.key == "Super + O, S or Super + O, Shift + S" and
+        it.label == "Take a Screenshot"
     )
 
   test "IPC dispatches whole and partial key sequences":
