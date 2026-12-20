@@ -1025,6 +1025,16 @@ janet {
     check preset.kind == MsgKind.CmdSwitchProportionPreset
     check preset.proportionPresetDelta == -1
 
+  test "Default configs bind keyboard resize in every layout":
+    let shipped = loadConfig(getCurrentDir() / "config.default.kdl")
+    let fallback = loadConfigNodes(parseKdl(FallbackConfigContent))
+
+    for config in [shipped, fallback]:
+      check config.commandForBinding("-", Super) == "resize-width -0.1"
+      check config.commandForBinding("=", Super) == "resize-width 0.1"
+      check config.commandForBinding("-", Super + Alt) == "resize-height -0.1"
+      check config.commandForBinding("=", Super + Alt) == "resize-height 0.1"
+
   test "Default configs do not reserve workspace rules":
     let shipped = loadConfig(getCurrentDir() / "config.default.kdl")
     let fallback = loadConfigNodes(parseKdl(FallbackConfigContent))

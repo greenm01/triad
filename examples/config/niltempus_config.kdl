@@ -377,6 +377,8 @@ bindings {
     // Width, master, and gaps.
     bind "Super+-" "resize-width -0.1"
     bind "Super+=" "resize-width 0.1"
+    bind "Super+Alt+-" "resize-height -0.1"
+    bind "Super+Alt+=" "resize-height 0.1"
     bind "Super+," "adjust-master-ratio -0.05"
     bind "Super+." "adjust-master-ratio 0.05"
     bind "Super+[" "adjust-master-count -1"
@@ -399,8 +401,6 @@ bindings {
         bind "Super+Shift+a" "split-tree-focus-child"
         bind "Super+Alt+Page_Up" "split-tree-focus-prev-sibling"
         bind "Super+Alt+Page_Down" "split-tree-focus-next-sibling"
-        bind "Super+Alt+-" "resize-height -0.1"
-        bind "Super+Alt+=" "resize-height 0.1"
     }
 
     layout "notion" {
