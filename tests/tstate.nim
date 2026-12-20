@@ -3688,6 +3688,7 @@ suite "Runtime state primitives":
       title: "Browser",
       widthProportion: 0.75,
       heightProportion: 0.8,
+      tileWeight: 1.5,
       isFloating: true,
       floatingGeom: Rect(x: 100, y: 80, w: 640, h: 480),
       manualFloatingPosition: true,
@@ -3732,6 +3733,7 @@ suite "Runtime state primitives":
     check snapshot.windows[0].floatingGeom == Rect(x: 100, y: 80, w: 640, h: 480)
     let restoredWinId = state.model.windowForExternal(ExternalWindowId(50))
     check state.model.windowData(restoredWinId).get().manualFloatingPosition
+    check state.model.windowData(restoredWinId).get().tileWeight == 1.5'f32
     let restoredTagId = state.model.tagForSlot(2)
     let restoredColumnId = state.model.columnAt(restoredTagId, 0)
     check state.model.columnData(restoredColumnId).get().scrollerSingleProportion ==
