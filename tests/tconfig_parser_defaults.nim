@@ -962,6 +962,10 @@ janet {
     check config.commandForBinding("7", Super + Alt) == "i3"
     check config.commandForBinding("e", Super, BindingMode.BindNormal, "i3") ==
       "split-tree-layout-toggle-split"
+    check config.commandForBinding("l", Super + Alt, BindingMode.BindNormal, "dwindle") ==
+      "dwindle-split-right"
+    check config.commandForBinding("x", Super + Alt, BindingMode.BindNormal, "dwindle") ==
+      "bsp-preselect-cancel"
     check config.commandForBinding("s", Super, BindingMode.BindNormal, "i3") ==
       "split-tree-layout-stacking"
     check config.commandForBinding("s", Super + Ctrl, BindingMode.BindNormal, "i3") ==
