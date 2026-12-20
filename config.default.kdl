@@ -390,6 +390,8 @@ bindings {
     // Width, master, and gaps.
     bind "Super+-" "resize-width -0.1"
     bind "Super+=" "resize-width 0.1"
+    bind "Super+Alt+-" "resize-height -0.1"
+    bind "Super+Alt+=" "resize-height 0.1"
     bind "Super+," "adjust-master-ratio -0.05"
     bind "Super+." "adjust-master-ratio 0.05"
     bind "Super+[" "adjust-master-count -1"

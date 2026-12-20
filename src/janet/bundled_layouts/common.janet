@@ -10,6 +10,27 @@
 (defn triad/layout-idiv [a b]
   (math/floor (/ a b)))
 
+(defn triad/layout-tile-weights [ctx]
+  (def weights @{})
+  (each win (ctx :windows)
+    (put weights (win :id) (win :tile-weight)))
+  weights)
+
+# Splits `total` among `ids` by tile weight, leaving `gap` between neighbours.
+# Equal weights give the equal split; a missing or non-positive weight counts
+# as 1.
+(defn triad/layout-weighted-extents [ids weights total gap]
+  (def avail (- total (* (- (length ids) 1) gap)))
+  (def shares @[])
+  (var sum 0)
+  (each id ids
+    (def raw (get weights id))
+    (def share (if (and raw (> raw 0)) raw 1))
+    (array/push shares share)
+    (+= sum share))
+  (map (fn [share] (triad/layout-clamp-nonnegative (/ (* avail share) sum)))
+       shares))
+
 (defn triad/layout-flatten-windows [columns]
   (def windows @[])
   (each column columns

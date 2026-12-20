@@ -24,6 +24,10 @@ proc windowData*(model: Model, winId: WindowId): Option[WindowData] =
 proc windowAdmitted*(win: WindowData): bool =
   win.admissionState == WindowAdmissionState.Admitted
 
+proc effectiveTileWeight*(win: WindowData): float32 =
+  ## A window with no tile weight set takes an equal share of its group.
+  if win.tileWeight > 0.0'f32: win.tileWeight else: 1.0'f32
+
 proc windowAdmitted*(model: Model, winId: WindowId): bool =
   let winOpt = model.windowData(winId)
   winOpt.isSome and winOpt.get().windowAdmitted()

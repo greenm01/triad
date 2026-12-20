@@ -7,6 +7,7 @@
     (do
       (def c (triad/layout-common ctx))
       (def instructions @[])
+      (def weights (triad/layout-tile-weights ctx))
       (if (= n 1)
         [{:window-id (windows 0)
           :x (c :usable-x)
@@ -24,12 +25,12 @@
                     (c :usable-w)))
           (def sw (- (c :usable-w) mw))
           (when (> m-count 0)
-            (def mh (triad/layout-clamp-nonnegative
-                      (triad/layout-idiv
-                        (- (c :usable-h) (* (- m-count 1) (c :inner-gap)))
-                        m-count)))
+            (def mh-extents (triad/layout-weighted-extents
+                (array/slice windows 0 m-count) weights
+                (c :usable-h) (c :inner-gap)))
             (var y (c :usable-y))
             (for i 0 m-count
+              (def mh (mh-extents i))
               (array/push instructions
                 {:window-id (windows i)
                  :x (c :usable-x)
@@ -38,13 +39,13 @@
                  :h mh})
               (set y (+ y mh (c :inner-gap)))))
           (when (> s-count 0)
-            (def sh (triad/layout-clamp-nonnegative
-                      (triad/layout-idiv
-                        (- (c :usable-h) (* (- s-count 1) (c :inner-gap)))
-                        s-count)))
+            (def sh-extents (triad/layout-weighted-extents
+                (array/slice windows m-count) weights
+                (c :usable-h) (c :inner-gap)))
             (var y (c :usable-y))
             (def start-x (+ (c :usable-x) mw inner-half))
             (for i 0 s-count
+              (def sh (sh-extents i))
               (array/push instructions
                 {:window-id (windows (+ m-count i))
                  :x start-x

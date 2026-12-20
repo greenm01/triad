@@ -1,5 +1,4 @@
 import std/[math, options]
-import ../core/layout_descriptor_codec
 import ../core/layout_selection_codec
 import ../core/native_layout_codec
 import ../state/engine
@@ -92,14 +91,6 @@ proc activeTagUsesNativeLayout(model: Model): bool =
   let tagOpt = model.tagData(model.activeTag)
   tagOpt.isSome and tagOpt.get().nativeLayoutId.nativeLayoutIdString().len > 0
 
-proc tagUsesAlgorithmicPointerLayout(tag: TagData): bool =
-  if tag.nativeLayoutId.nativeLayoutIdString().len > 0:
-    return false
-  let customId = tag.customLayoutId.layoutIdString()
-  if customId.len > 0:
-    return customId.isBundledAlgorithmicLayoutId()
-  tag.layoutMode notin {LayoutMode.Scroller, LayoutMode.VerticalScroller}
-
 proc activeTagUsesAlgorithmicPointerLayout(model: Model): bool =
   let tagOpt = model.tagData(model.activeTag)
   tagOpt.isSome and tagOpt.get().tagUsesAlgorithmicPointerLayout()
@@ -112,44 +103,9 @@ proc tagSupportsTiledPointerMove(model: Model, tagId: TagId): bool =
     tagOpt.get().nativeLayoutId.nativeLayoutIdString().len > 0 or
     tagOpt.get().tagUsesAlgorithmicPointerLayout()
 
-proc visibleTiledWindowOrder(model: Model, tagId: TagId): seq[WindowId] =
-  for _, column in model.columnsOnTagWithId(tagId):
-    for winId, win in model.windowsOnColumnWithId(column.id):
-      if win.windowAdmitted() and not win.isFloating and not win.isMinimized and
-          not win.isUnmanagedGlobal and not model.windowHiddenByGroup(winId):
-        result.add(winId)
-
-proc activeAlgorithmicResizeOrientation(
-    model: Model
-): tuple[supported: bool, orientation: FrameSplitOrientation] =
-  let tagOpt = model.tagData(model.activeTag)
-  if tagOpt.isNone or not tagOpt.get().tagUsesAlgorithmicPointerLayout():
-    return
-  let tag = tagOpt.get()
-  let customId = tag.customLayoutId.layoutIdString()
-  if customId.len == 0:
-    return
-  let layoutId = customId
-  let visible = model.visibleTiledWindowOrder(model.activeTag)
-  let masterCount = min(max(1, tag.masterCount), visible.len)
-  if visible.len <= masterCount:
-    return
-  case layoutId
-  of "tile", "deck", "center-tile", "right-tile":
-    (true, FrameSplitOrientation.Horizontal)
-  of "vertical-tile", "vertical-deck":
-    (true, FrameSplitOrientation.Vertical)
-  of "tgmix":
-    if visible.len <= 3:
-      (true, FrameSplitOrientation.Horizontal)
-    else:
-      (false, FrameSplitOrientation.Horizontal)
-  else:
-    (false, FrameSplitOrientation.Horizontal)
-
 proc activeTagSupportsTiledPointerResize(model: Model): bool =
   model.activeTagUsesCoreScroller() or model.activeTagUsesNativeLayout() or
-    model.activeAlgorithmicResizeOrientation().supported
+    model.activeTagUsesAlgorithmicPointerLayout()
 
 proc instructionGeomForTag(model: Model, tagId: TagId, winId: WindowId): Rect =
   let winOpt = model.windowData(winId)
@@ -288,14 +244,10 @@ proc tiledResizeContext(
   if edges == 0'u32:
     return
   if model.activeTagUsesAlgorithmicPointerLayout():
-    let resize = model.activeAlgorithmicResizeOrientation()
-    if not resize.supported:
-      return
-    if resize.orientation == FrameSplitOrientation.Horizontal and
-        (edges and EdgeHorizontal) == 0'u32:
-      return
-    if resize.orientation == FrameSplitOrientation.Vertical and
-        (edges and EdgeVertical) == 0'u32:
+    let axes = model.tiledWindowResizeAxes(tagId, winId)
+    let horizontal = axes.horizontal and (edges and EdgeHorizontal) != 0'u32
+    let vertical = axes.vertical and (edges and EdgeVertical) != 0'u32
+    if not horizontal and not vertical:
       return
   (
     ok: true,
@@ -366,10 +318,9 @@ proc edgeAutoScrollAmount(pos, start, size: int32): int32 =
     return 0
   let endPos = start + size
   if pos < start + PointerDragAutoScrollEdge:
-    return
-      -min(
-        PointerDragAutoScrollEdge, max(0'i32, start + PointerDragAutoScrollEdge - pos)
-      )
+    return -min(
+      PointerDragAutoScrollEdge, max(0'i32, start + PointerDragAutoScrollEdge - pos)
+    )
   if pos >= endPos - PointerDragAutoScrollEdge:
     return min(
       PointerDragAutoScrollEdge,
@@ -1065,21 +1016,6 @@ proc commitAlgorithmicDrop(model: var Model, op: PointerOpData): bool =
     discard model.setTagFocus(op.dropTag, op.windowId)
     discard model.requestTagViewportRetarget(op.dropTag)
 
-proc algorithmicWindowInMasterGroup(model: Model, tagId: TagId, winId: WindowId): bool =
-  let tagOpt = model.tagData(tagId)
-  if tagOpt.isNone:
-    return false
-  let tag = tagOpt.get()
-  let customId = tag.customLayoutId.layoutIdString()
-  let deckLike =
-    customId in ["deck", "vertical-deck"] or
-    (customId.len == 0 and tag.layoutMode in {LayoutMode.Deck, LayoutMode.VerticalDeck})
-  if deckLike:
-    return true
-  let visible = model.visibleTiledWindowOrder(tagId)
-  let idx = visible.find(winId)
-  idx >= 0 and idx < min(max(1, tag.masterCount), visible.len)
-
 proc beginPointerMove*(
     model: var Model, externalId: ExternalWindowId, startX = 0'i32, startY = 0'i32
 ): bool =
@@ -1595,39 +1531,34 @@ proc applyPointerDelta*(
           else:
             dirty = model.resizeHeight(float32(signedDy) / float32(screen.h)) or dirty
       else:
-        let resize = model.activeAlgorithmicResizeOrientation()
-        if resize.supported:
-          let incDx = dx - op.totalDX
-          let incDy = dy - op.totalDY
-          let direction =
-            if model.algorithmicWindowInMasterGroup(op.sourceTag, op.windowId):
-              1.0'f32
+        let incDx = dx - op.totalDX
+        let incDy = dy - op.totalDY
+        if (next.edges and EdgeHorizontal) != 0'u32 and screen.w > 0:
+          let signedDx =
+            if (next.edges and EdgeLeft) != 0:
+              -incDx
             else:
-              -1.0'f32
-          if resize.orientation == FrameSplitOrientation.Horizontal and
-              (next.edges and EdgeHorizontal) != 0'u32 and screen.w > 0:
-            let signedDx =
-              if (next.edges and EdgeLeft) != 0:
-                -incDx
-              else:
-                incDx
-            dirty =
-              model.setTagMasterRatio(
-                op.sourceTag,
-                tag.masterSplitRatio + direction * float32(signedDx) / float32(screen.w),
-              ) or dirty
-          elif resize.orientation == FrameSplitOrientation.Vertical and
-              (next.edges and EdgeVertical) != 0'u32 and screen.h > 0:
-            let signedDy =
-              if (next.edges and EdgeTop) != 0:
-                -incDy
-              else:
-                incDy
-            dirty =
-              model.setTagMasterRatio(
-                op.sourceTag,
-                tag.masterSplitRatio + direction * float32(signedDy) / float32(screen.h),
-              ) or dirty
+              incDx
+          dirty =
+            model.resizeTiledWindow(
+              op.sourceTag,
+              op.windowId,
+              FrameSplitOrientation.Horizontal,
+              float32(signedDx) / float32(screen.w),
+            ) or dirty
+        if (next.edges and EdgeVertical) != 0'u32 and screen.h > 0:
+          let signedDy =
+            if (next.edges and EdgeTop) != 0:
+              -incDy
+            else:
+              incDy
+          dirty =
+            model.resizeTiledWindow(
+              op.sourceTag,
+              op.windowId,
+              FrameSplitOrientation.Vertical,
+              float32(signedDy) / float32(screen.h),
+            ) or dirty
       return dirty
     of PointerOpKind.OpNone, PointerOpKind.OpOverviewDrag,
         PointerOpKind.OpOverviewScroll:

@@ -7,6 +7,7 @@
     (do
       (def c (triad/layout-common ctx))
       (def instructions @[])
+      (def weights (triad/layout-tile-weights ctx))
       (def m-count (min n (tag :master-count)))
       (def s-count (- n m-count))
       (def side-left (triad/layout-idiv (+ s-count 1) 2))
@@ -28,14 +29,13 @@
                        (if (> side-left 0) (+ left-w (c :inner-gap)) 0)))
       (defn add-stack [ids x w]
         (when (> (length ids) 0)
-          (def h (triad/layout-clamp-nonnegative
-                   (triad/layout-idiv
-                     (- (c :usable-h) (* (- (length ids) 1) (c :inner-gap)))
-                     (length ids))))
+          (def heights (triad/layout-weighted-extents
+                         ids weights (c :usable-h) (c :inner-gap)))
           (var y (c :usable-y))
-          (each win-id ids
+          (for i 0 (length ids)
+            (def h (heights i))
             (array/push instructions
-              {:window-id win-id :x x :y y :w w :h h})
+              {:window-id (ids i) :x x :y y :w w :h h})
             (set y (+ y h (c :inner-gap))))))
       (def left-ids @[])
       (def right-ids @[])
@@ -45,12 +45,12 @@
           (array/push right-ids (windows (+ m-count i)))))
       (add-stack left-ids (c :usable-x) left-w)
       (when (> m-count 0)
-        (def mh (triad/layout-clamp-nonnegative
-                  (triad/layout-idiv
-                    (- (c :usable-h) (* (- m-count 1) (c :inner-gap)))
-                    m-count)))
+        (def heights (triad/layout-weighted-extents
+                       (array/slice windows 0 m-count) weights
+                       (c :usable-h) (c :inner-gap)))
         (var y (c :usable-y))
         (for i 0 m-count
+          (def mh (heights i))
           (array/push instructions
             {:window-id (windows i)
              :x master-x

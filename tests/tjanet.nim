@@ -731,6 +731,51 @@ suite "embedded Janet runtime":
         check instruction.geom.w > 0
         check instruction.geom.h > 0
 
+  test "bundled tile layouts divide a group by tile weight":
+    var runtime = initJanetRuntime(
+      JanetConfig(
+        enabled: false,
+        automationDir: getTempDir() / "triad-unused-janet-dir",
+        layoutDir: getTempDir() / "triad-unused-layout-dir",
+        fuelLimit: 500000,
+      )
+    )
+    defer:
+      runtime.close()
+
+    for layoutId in ["tile", "right-tile", "center-tile", "vertical-tile"]:
+      var context = spiralLayoutContext(3)
+      context.layoutId = janetLayoutId(layoutId)
+      context.tag.masterCount = 2
+      context.tag.masterSplitRatio = 0.5
+      let equal = runtime.evalLayoutDetailed(testSnapshot(), context)
+      context.windows[10'u32].tileWeight = 3.0
+      context.windows[11'u32].tileWeight = 1.0
+      let weighted = runtime.evalLayoutDetailed(testSnapshot(), context)
+
+      checkpoint layoutId
+      check equal.outcome == JanetLayoutOutcome.Applied
+      check weighted.outcome == JanetLayoutOutcome.Applied
+      var first, second, equalFirst, equalSecond: Rect
+      for instruction in weighted.instructions:
+        if instruction.windowId == 10'u32:
+          first = instruction.geom
+        elif instruction.windowId == 11'u32:
+          second = instruction.geom
+      for instruction in equal.instructions:
+        if instruction.windowId == 10'u32:
+          equalFirst = instruction.geom
+        elif instruction.windowId == 11'u32:
+          equalSecond = instruction.geom
+      if layoutId == "vertical-tile":
+        check equalFirst.w == equalSecond.w
+        check first.w == 3 * second.w
+        check first.w + second.w == equalFirst.w + equalSecond.w
+      else:
+        check equalFirst.h == equalSecond.h
+        check first.h == 3 * second.h
+        check first.h + second.h == equalFirst.h + equalSecond.h
+
   test "bundled Janet layout cache survives user script eviction":
     let dir = getTempDir() / ("triad-janet-empty-scripts-" & $getCurrentProcessId())
     createDir(dir)
