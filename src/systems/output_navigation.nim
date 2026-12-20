@@ -114,7 +114,9 @@ proc deactivateWorkspace(model: var Model, tagId: TagId): bool =
       model.focusVisibleWorkspace(candidate)
     return
 
-proc applyWorkspaceActions*(model: var Model, actions: openArray[WorkspaceAction]): bool =
+proc applyWorkspaceActions*(
+    model: var Model, actions: openArray[WorkspaceAction]
+): bool =
   for action in actions:
     let tagId = TagId(action.workspaceId)
     let outputId = OutputId(action.outputId)
