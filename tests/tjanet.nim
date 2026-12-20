@@ -705,6 +705,32 @@ suite "embedded Janet runtime":
     check runtime.scripts.hasKey(bundledLayoutPath("grid"))
     check not runtime.scripts.hasKey(bundledLayoutPath("tile"))
 
+  test "bundled center-tile places every stack count":
+    var runtime = initJanetRuntime(
+      JanetConfig(
+        enabled: false,
+        automationDir: getTempDir() / "triad-unused-janet-dir",
+        layoutDir: getTempDir() / "triad-unused-layout-dir",
+        fuelLimit: 500000,
+      )
+    )
+    defer:
+      runtime.close()
+
+    for count in 1 .. 6:
+      var context = spiralLayoutContext(count)
+      context.layoutId = janetLayoutId("center-tile")
+      context.tag.masterCount = 1
+      context.tag.masterSplitRatio = 0.5
+      let evaluated = runtime.evalLayoutDetailed(testSnapshot(), context)
+
+      checkpoint $count
+      check evaluated.outcome == JanetLayoutOutcome.Applied
+      check evaluated.instructions.len == count
+      for instruction in evaluated.instructions:
+        check instruction.geom.w > 0
+        check instruction.geom.h > 0
+
   test "bundled Janet layout cache survives user script eviction":
     let dir = getTempDir() / ("triad-janet-empty-scripts-" & $getCurrentProcessId())
     createDir(dir)

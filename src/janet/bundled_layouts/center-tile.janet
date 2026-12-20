@@ -9,7 +9,7 @@
       (def instructions @[])
       (def m-count (min n (tag :master-count)))
       (def s-count (- n m-count))
-      (def side-left (triad/layout-idiv s-count 2))
+      (def side-left (triad/layout-idiv (+ s-count 1) 2))
       (def side-right (- s-count side-left))
       (def master-w (if (> s-count 0)
                       (math/floor (* (c :usable-w)
