@@ -37,6 +37,8 @@ Move through your windows and tags.
 |---|---|
 | `focus-next` / `focus-prev` | Shift focus. |
 | `focus-left/right/up/down` | Move focus spatially. |
+| `focus-column-first` / `focus-column-last` | Go to the first or last column. In tree layouts such as `i3`, go to the leftmost or rightmost window. |
+| `focus-output <target>` | Go to another monitor: `left`, `right`, `up`, `down`, `next`, `previous` or a connector name. |
 | `focus-last` | Go back to the previous window. |
 | `switch-focus-between-floating-and-tiling` | Jump between the floating windows and the tiled ones on your workspace. |
 | `focus-workspace <index>` | Jump to a tag. |

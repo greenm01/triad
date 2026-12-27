@@ -36,6 +36,7 @@ layout {
     animation-snap-threshold 0.5
     frame-rate "auto"
     smart-gaps #false
+    arrow-crosses-outputs #false
     layout-cycle "scroller" "tile" "grid" "spiral" "monocle" "vertical-scroller"
 }
 

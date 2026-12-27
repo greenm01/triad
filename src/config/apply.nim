@@ -324,6 +324,7 @@ proc applyConfig*(model: var Model, config: Config) =
     configClampF32(config.layout.animationSnapThreshold, 0.01, 64.0)
   model.frameRate = runtimeFrameRate(config.layout.frameRate)
   model.smartGaps = config.layout.smartGaps
+  model.arrowCrossesOutputs = config.layout.arrowCrossesOutputs
   model.defaultWorkspaceCount = runtimeWorkspaceCount(config.workspaces.defaultCount)
   model.defaultWorkspaceLayoutSelection =
     if config.workspaces.defaultLayoutSelection.kind in

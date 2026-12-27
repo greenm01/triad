@@ -77,6 +77,27 @@ River protocol and compositor implementation that mirrors the final composed
 scene, including the cursor and layer-shell surfaces, while exposing only one
 logical input/output area.
 
+## Moving focus between monitors
+
+`focus-output` moves focus to another monitor. It takes `left`, `right`, `up`, `down`, `next`, `previous` or a connector name:
+
+```kdl
+bindings {
+  bind "Super+Ctrl+h" "focus-output left"
+  bind "Super+Ctrl+l" "focus-output right"
+}
+```
+
+To let the normal focus keys go on to the next monitor, turn on `arrow-crosses-outputs`:
+
+```kdl
+layout {
+  arrow-crosses-outputs #true
+}
+```
+
+`focus-left/right/up/down` then cross to the monitor on that side when no window is left in that direction. An empty monitor gets focus too. The setting is off by default and does not apply in the overview.
+
 ## Hotplugging
 
 Triad keeps workspaces and windows managed when monitors are connected or disconnected. When a monitor disappears, its workspaces move to a connected monitor. When the monitor returns, Triad restores the original workspaces.

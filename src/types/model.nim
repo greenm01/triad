@@ -630,6 +630,7 @@ type
     previousOuterGaps*: int32
     previousInnerGaps*: int32
     smartGaps*: bool
+    arrowCrossesOutputs*: bool
     borderWidth*: int32
     focusedBorderColor*: uint32
     unfocusedBorderColor*: uint32

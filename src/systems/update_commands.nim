@@ -312,7 +312,8 @@ proc applyCommand*(
   of MsgKind.CmdFocusPrev:
     result.dirty = model.focusCycle(-1)
   of MsgKind.CmdFocusDirection:
-    result.dirty = model.focusByDirection(msg.direction)
+    result.dirty =
+      model.focusByDirection(msg.direction) or model.crossToOutput(msg.direction)
   of MsgKind.CmdFocusLast:
     result.dirty = model.focusLast()
   of MsgKind.CmdSwitchFocusFloatingTiling:

@@ -61,6 +61,7 @@ type
     animationSnapThreshold*: float32
     frameRate*: int32
     smartGaps*: bool
+    arrowCrossesOutputs*: bool
     spiral*: SpiralLayoutConfig
     layoutCycle*: seq[LayoutMode]
     layoutSelections*: seq[LayoutSelection]

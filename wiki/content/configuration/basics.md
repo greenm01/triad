@@ -138,6 +138,7 @@ Control window geometry and behavior.
 | `border` | `Block` | Global `width` (0..64), `active-color`, and `inactive-color`. |
 | `frame-tabs` | `Block` | Shared colors for frame-tree/notion tabs and i3 tabbed/stacking containers; also controls empty frame backgrounds. |
 | `smart-gaps` | `Bool` | Remove gaps when only one window is visible. |
+| `arrow-crosses-outputs` | `Bool` | At the last window in a direction, `focus-left/right/up/down` go on to the monitor on that side. Off by default. See [Monitors](@/configuration/monitors.md#moving-focus-between-monitors). |
 | `enable-animations` | `Bool` | Toggle viewport animations. |
 | `animation-speed` | `0.0..1.0` | Speed of camera movement (0.0 is instant). |
 | `frame-rate` | `"auto" / Int` | Targeted FPS (24..240, default: "auto"). |

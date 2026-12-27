@@ -220,7 +220,7 @@ proc validateLayoutNode(node: KdlNode, context: string): Problem =
     "spiral", "border", "initial-split-ratio", "frame-tabs", "scroller-focus-center",
     "scroller-prefer-center", "scroller-proportion-presets", "enable-animations",
     "animation-speed", "animation-snap-threshold", "frame-rate", "smart-gaps",
-    "layout-cycle",
+    "arrow-crosses-outputs", "layout-cycle",
   ]
   result = node.expectNoArgs(context)
   if result.len > 0:
@@ -348,7 +348,7 @@ proc validateLayoutNode(node: KdlNode, context: string): Problem =
         else:
           result = unknownField(childContext, tabChild.name, tabFields)
     of "scroller-focus-center", "scroller-prefer-center", "enable-animations",
-        "smart-gaps":
+        "smart-gaps", "arrow-crosses-outputs":
       result = child.validateSimpleBoolNode(childContext)
     of "scroller-proportion-presets":
       result = child.expectNoProps(childContext)

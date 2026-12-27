@@ -2,6 +2,7 @@ import std/[options, sets]
 import focus, outputs, placement, workspaces
 import ../core/msg
 import ../state/engine
+from ../types/runtime_values import Direction
 
 proc assignOutputReplacement(model: var Model, outputId: OutputId, tagId: TagId): bool =
   if outputId == NullOutputId or tagId == NullTagId:
@@ -33,6 +34,18 @@ proc focusOutputTarget*(model: var Model, target: string): bool =
   if activeTag != NullTagId:
     result = model.setOutputTag(outputId, activeTag) or result
     discard model.setActiveWorkspace(activeTag)
+
+proc crossToOutput*(model: var Model, direction: Direction): bool =
+  ## Go on to the adjacent output when no window is left in `direction`.
+  if not model.arrowCrossesOutputs or model.overviewActive:
+    return false
+  let target =
+    case direction
+    of Direction.DirLeft: "left"
+    of Direction.DirRight: "right"
+    of Direction.DirUp: "up"
+    of Direction.DirDown: "down"
+  model.focusOutputTarget(target)
 
 proc setWorkspaceOutput(model: var Model, tagId: TagId, outputId: OutputId): bool =
   let output = model.outputData(outputId)

@@ -123,6 +123,7 @@ Legend: ✓ conformant · ≈ close with minor divergence · ✗ missing
 `split_tree_ops.nim`) implements the parent-walk: ascend ancestors, find matching-orientation
 split, step to adjacent sibling, descend via `lastFocusedWindowInSubtree` (focus-history-aware).
 `bspNeighborCandidate` is retained as geometric fallback when the walk returns `NullWindowId`.
+With `arrow-crosses-outputs #true`, focus goes on to the adjacent output when both find nothing.
 
 **Remaining limitation:** Empty containers (split node with no leaves) — i3 can focus these as
 focus level holders; triad's split-tree has no empty-container focus path.

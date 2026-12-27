@@ -164,6 +164,7 @@ Control window geometry.
 | `scroller-prefer-center` | `Bool` | Mango-compatible. `#true` acts as `centering-policy "on-overflow"`; `#false` leaves the policy alone. Use `centering-policy` instead. |
 | `border` | `Block` | Global `width`, `active-color`, and `inactive-color`. |
 | `smart-gaps` | `Bool` | Remove gaps when only one window is visible. |
+| `arrow-crosses-outputs` | `Bool` | At the last window in a direction, `focus-left/right/up/down` go on to the monitor on that side. Off by default. Does not apply in the overview. |
 | `layout-cycle` | `List` | Layout IDs to rotate through. |
 
 ### Workspaces

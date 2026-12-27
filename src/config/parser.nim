@@ -1679,6 +1679,7 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
   result.layout.animationSnapThreshold = DefaultAnimationSnapThreshold
   result.layout.frameRate = DefaultFrameRate
   result.layout.smartGaps = false
+  result.layout.arrowCrossesOutputs = false
   result.layout.layoutCycle = @[
     LayoutMode.Scroller, LayoutMode.Scroller, LayoutMode.Scroller, LayoutMode.Scroller,
     LayoutMode.VerticalScroller,
@@ -1900,6 +1901,8 @@ proc loadConfigNodes*(doc: KdlDoc, path = ""): Config =
                 result.layout.frameRate = runtimeFrameRate(int32(child.args[0].kInt()))
             elif child.name == "smart-gaps" and child.args.len > 0:
               result.layout.smartGaps = child.args[0].kBool()
+            elif child.name == "arrow-crosses-outputs" and child.args.len > 0:
+              result.layout.arrowCrossesOutputs = child.args[0].kBool()
             elif child.name == "layout-cycle":
               result.layout.layoutCycle = @[]
               result.layout.layoutSelections = @[]

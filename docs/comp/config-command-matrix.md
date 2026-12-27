@@ -92,11 +92,11 @@ protocol-dependent or tracked in the feature matrix below.
 | Monitor focus | Focus monitor | `focusmon` | WM policy | `focus-output` | X | Accepts connector/identity targets plus `left`, `right`, `up`, `down`, `next`, and `previous`. |
 | Monitor focus | Move workspace to monitor | `tagmon`, `toggletagmon` | WM policy | `move-workspace-to-output` | X | Moves the active workspace without swapping. If the source monitor would be left without a visible workspace, Triad assigns it another workspace. Workspaces keep output affinity and restore to reconnected outputs. |
 | Monitor focus | Move window to monitor | `tagmon`, `tagcrossmon`, `viewcrossmon` | WM policy | `move-to-output` | X | Moves the focused window to the workspace currently visible on the target output. |
-| Focus | Directional focus | `focusdir` | `river_seat_v1.focus_window` primitive | `focus-left/right/up/down` | X | Triad maps to model focus commands. |
+| Focus | Directional focus | `focusdir` | `river_seat_v1.focus_window` primitive | `focus-left/right/up/down` | X | Triad maps to model focus commands. `layout { arrow-crosses-outputs #true }` goes on to the adjacent monitor at the edge. |
 | Focus | Stack/next/previous focus | `focusstack` | WM policy | `focus-next`, `focus-prev` | X | |
 | Focus | Last focus | `focuslast` | WM policy | `focus-last` | X | |
 | Focus | Floating/tiled focus switch | | WM policy | `switch-focus-between-floating-and-tiling` | X | Focuses the most recently focused window of the other kind on the active workspace. Also the niri `SwitchFocusBetweenFloatingAndTiling` action. |
-| Focus | Column boundary focus | | WM policy | `focus-column-first/last` | X | Triad-specific column navigation. |
+| Focus | Column boundary focus | | WM policy | `focus-column-first/last` | X | Triad-specific column navigation. Tree layouts go to the leftmost or rightmost window. |
 | Focus | Focus by window id | | WM policy | `focus-window <id>` | X | Used by shell/overview. |
 | Focus | Focus shell UI | | `river_seat_v1.focus_shell_surface` | `focus-shell-ui` | X | Triad shell integration. |
 | Window lifecycle | Close focused window | `killclient` | `river_window_v1.close` | `close-window` | X | Optional id argument is supported. |
@@ -193,7 +193,7 @@ Configuration keys:
   `allow_lock_transparent`, `allow_shortcuts_inhibit`, `focus_on_activate`,
   `sloppyfocus`, `warpcursor`, `cursor_hide_timeout`,
   `drag_tile_to_tile`, `drag_tile_small`, `drag_corner`,
-  `drag_warp_cursor`, `axis_bind_apply_timeout`, `focus_cross_monitor`,
+  `drag_warp_cursor`, `axis_bind_apply_timeout`,
   `exchange_cross_monitor`, `focus_cross_tag`, `view_current_to_back`,
   `scratchpad_cross_monitor`, `single_scratchpad`, `circle_layout`,
   `enable_floating_snap`, `snap_distance`, `no_border_when_single`,
@@ -318,7 +318,7 @@ KDL config nodes and fields:
   `frame-tabs.active-line-color`, `frame-tabs.active-unfocused-line-color`,
   `enable-animations`, `animation-speed`,
   `animation-snap-threshold`, `frame-rate`,
-  `smart-gaps`, `layout-cycle`. Compatibility aliases: `center-focused-column`
+  `smart-gaps`, `arrow-crosses-outputs`, `layout-cycle`. Compatibility aliases: `center-focused-column`
   (niri), `scroller-focus-center`, `scroller-prefer-center` (Mango).
 - `workspaces`: `default-count`, `default-layout`.
 - `output`: `focus-at-startup`, `workspaces`.

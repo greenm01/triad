@@ -53,6 +53,7 @@ layout {
   animation-snap-threshold 2.5
   frame-rate 144
   smart-gaps #true
+  arrow-crosses-outputs #true
   layout-cycle "scroller" "deck" "vertical-grid"
 }
 workspaces {
@@ -333,6 +334,7 @@ switch-events {
       @[1.0'f32, 0.25'f32, 0.5'f32, 0.5'f32]
     check config.layout.animationSnapThreshold == 2.5'f32
     check config.layout.frameRate == 144
+    check config.layout.arrowCrossesOutputs
     check config.layout.spiral.ratio == 0.7'f32
     check config.layout.spiral.mainPaneRatioSet
     check config.layout.spiral.mainPaneRatio == 0.4'f32
@@ -852,6 +854,7 @@ cursor {
     check config.layoutSwitchToast.timeoutMs == DefaultLayoutSwitchToastTimeoutMs
     check config.layoutSwitchToast.ringColor == DefaultLayoutSwitchToastRingColor
     check config.layout.frameRate == DefaultFrameRate
+    check not config.layout.arrowCrossesOutputs
     check config.shells.watchdog.enabled
     check config.shells.watchdog.exclusiveFocusTimeoutMs ==
       DefaultShellWatchdogExclusiveFocusTimeoutMs

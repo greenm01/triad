@@ -117,31 +117,39 @@ suite "Core Runtime Logic: output sticky scratchpad":
     let output = model.outputForExternal(ExternalOutputId(1))
     let prior = model.activeTag
     let slot = model.nextDynamicWorkspaceSlot()
-    model.applyMsg(Msg(
-      kind: MsgKind.CmdWorkspaceBatch,
-      workspaceActions: @[WorkspaceAction(
-        kind: WorkspaceActionKind.Create, outputId: uint32(output), name: "Tools"
-      )],
-    ))
+    model.applyMsg(
+      Msg(
+        kind: MsgKind.CmdWorkspaceBatch,
+        workspaceActions: @[
+          WorkspaceAction(
+            kind: WorkspaceActionKind.Create, outputId: uint32(output), name: "Tools"
+          )
+        ],
+      )
+    )
     let created = model.tagForSlot(slot)
     require created != NullTagId
     check model.activeTag == prior
     check model.workspaceCanRemove(created)
 
     model.applyMsg(Msg(kind: MsgKind.CmdFocusTag, focusTag: slot))
-    model.applyMsg(Msg(
-      kind: MsgKind.WlWindowCreated, windowId: 1, appId: "tool", title: "Tool"
-    ))
+    model.applyMsg(
+      Msg(kind: MsgKind.WlWindowCreated, windowId: 1, appId: "tool", title: "Tool")
+    )
     model.applyMsg(Msg(kind: MsgKind.CmdFocusTag, focusTag: 2))
-    model.applyMsg(Msg(
-      kind: MsgKind.CmdWorkspaceBatch,
-      workspaceActions: @[
-        WorkspaceAction(kind: WorkspaceActionKind.Remove, workspaceId: uint32(created)),
-        WorkspaceAction(
-          kind: WorkspaceActionKind.Remove, workspaceId: uint32(model.tagForSlot(1))
-        ),
-      ],
-    ))
+    model.applyMsg(
+      Msg(
+        kind: MsgKind.CmdWorkspaceBatch,
+        workspaceActions: @[
+          WorkspaceAction(
+            kind: WorkspaceActionKind.Remove, workspaceId: uint32(created)
+          ),
+          WorkspaceAction(
+            kind: WorkspaceActionKind.Remove, workspaceId: uint32(model.tagForSlot(1))
+          ),
+        ],
+      )
+    )
     check model.tagForSlot(slot) == created
     check model.tagForSlot(1) != NullTagId
     check model.shellSnapshot().windows[0].tagId == some(slot)
@@ -398,12 +406,9 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        outputRules:
-          @[
-            OutputRule(
-              target: "HDMI-A-1", focusAtStartup: true, workspaceSlots: @[2'u32]
-            )
-          ],
+        outputRules: @[
+          OutputRule(target: "HDMI-A-1", focusAtStartup: true, workspaceSlots: @[2'u32])
+        ],
       )
     ).model
     model.applyMsg(
@@ -585,12 +590,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        outputRules:
-          @[
-            OutputRule(target: "DP-1"),
-            OutputRule(target: "DP-2", focusAtStartup: true),
-            OutputRule(target: "DP-3"),
-          ],
+        outputRules: @[
+          OutputRule(target: "DP-1"),
+          OutputRule(target: "DP-2", focusAtStartup: true),
+          OutputRule(target: "DP-3"),
+        ],
       )
     ).model
     model.addThreeConfiguredOutputs()
@@ -637,12 +641,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        outputRules:
-          @[
-            OutputRule(target: "DP-1"),
-            OutputRule(target: "DP-2", focusAtStartup: true),
-            OutputRule(target: "DP-3"),
-          ],
+        outputRules: @[
+          OutputRule(target: "DP-1"),
+          OutputRule(target: "DP-2", focusAtStartup: true),
+          OutputRule(target: "DP-3"),
+        ],
       )
     ).model
     model.addThreeConfiguredOutputs()
@@ -680,12 +683,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var restored = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        outputRules:
-          @[
-            OutputRule(target: "DP-1"),
-            OutputRule(target: "DP-2", focusAtStartup: true),
-            OutputRule(target: "DP-3"),
-          ],
+        outputRules: @[
+          OutputRule(target: "DP-1"),
+          OutputRule(target: "DP-2", focusAtStartup: true),
+          OutputRule(target: "DP-3"),
+        ],
       )
     ).model
     restored.addThreeConfiguredOutputs()
@@ -1576,12 +1578,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        outputRules:
-          @[
-            OutputRule(target: "DP-1"),
-            OutputRule(target: "DP-2", focusAtStartup: true),
-            OutputRule(target: "DP-3"),
-          ],
+        outputRules: @[
+          OutputRule(target: "DP-1"),
+          OutputRule(target: "DP-2", focusAtStartup: true),
+          OutputRule(target: "DP-3"),
+        ],
       )
     ).model
     model.addThreeConfiguredOutputs()
@@ -1609,12 +1610,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 5),
-        outputRules:
-          @[
-            OutputRule(target: "DP-1"),
-            OutputRule(target: "DP-2", focusAtStartup: true),
-            OutputRule(target: "DP-3"),
-          ],
+        outputRules: @[
+          OutputRule(target: "DP-1"),
+          OutputRule(target: "DP-2", focusAtStartup: true),
+          OutputRule(target: "DP-3"),
+        ],
       )
     ).model
     model.addThreeConfiguredOutputs()
@@ -1633,12 +1633,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 1),
-        outputRules:
-          @[
-            OutputRule(target: "DP-1"),
-            OutputRule(target: "DP-2", focusAtStartup: true),
-            OutputRule(target: "DP-3"),
-          ],
+        outputRules: @[
+          OutputRule(target: "DP-1"),
+          OutputRule(target: "DP-2", focusAtStartup: true),
+          OutputRule(target: "DP-3"),
+        ],
       )
     ).model
     model.addThreeConfiguredOutputs()
@@ -1659,12 +1658,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        tagRules:
-          @[
-            TagRule(tagId: 4, name: "chat"),
-            TagRule(tagId: 5, name: "media"),
-            TagRule(tagId: 6, name: "code"),
-          ],
+        tagRules: @[
+          TagRule(tagId: 4, name: "chat"),
+          TagRule(tagId: 5, name: "media"),
+          TagRule(tagId: 6, name: "code"),
+        ],
       )
     ).model
 
@@ -1748,12 +1746,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        outputRules:
-          @[
-            OutputRule(target: "DP-1"),
-            OutputRule(target: "DP-2", workspaceSlots: @[3'u32]),
-            OutputRule(target: "DP-3"),
-          ],
+        outputRules: @[
+          OutputRule(target: "DP-1"),
+          OutputRule(target: "DP-2", workspaceSlots: @[3'u32]),
+          OutputRule(target: "DP-3"),
+        ],
       )
     ).model
     model.addThreeConfiguredOutputs()
@@ -2214,21 +2211,20 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "chat",
-              openOnOutput: "Dell Inc. DELL U2720Q Unknown",
-              openFocusedSet: true,
-              openFocused: false,
-            ),
-            WindowRule(
-              appIdMatch: "docs",
-              openOnOutput: "benq pd3220u",
-              openFocusedSet: true,
-              openFocused: false,
-            ),
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "chat",
+            openOnOutput: "Dell Inc. DELL U2720Q Unknown",
+            openFocusedSet: true,
+            openFocused: false,
+          ),
+          WindowRule(
+            appIdMatch: "docs",
+            openOnOutput: "benq pd3220u",
+            openFocusedSet: true,
+            openFocused: false,
+          ),
+        ],
       )
     ).model
     model.applyMsg(
@@ -2272,15 +2268,14 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "chat",
-              openOnOutput: "Unknown Unknown Unknown",
-              openFocusedSet: true,
-              openFocused: false,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "chat",
+            openOnOutput: "Unknown Unknown Unknown",
+            openFocusedSet: true,
+            openFocused: false,
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -2328,16 +2323,15 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "chat",
-              defaultWorkspace: 3,
-              openOnOutput: "HDMI-A-1",
-              openFocusedSet: true,
-              openFocused: false,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "chat",
+            defaultWorkspace: 3,
+            openOnOutput: "HDMI-A-1",
+            openFocusedSet: true,
+            openFocused: false,
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -2368,16 +2362,15 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 4),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "chat",
-              defaultWorkspace: 3,
-              openOnOutput: "DP-2",
-              openFocusedSet: true,
-              openFocused: false,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "chat",
+            defaultWorkspace: 3,
+            openOnOutput: "DP-2",
+            openFocusedSet: true,
+            openFocused: false,
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -2415,16 +2408,15 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "chat",
-              defaultWorkspace: 2,
-              openOnOutput: "eDP-1",
-              openFocusedSet: true,
-              openFocused: false,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "chat",
+            defaultWorkspace: 2,
+            openOnOutput: "eDP-1",
+            openFocusedSet: true,
+            openFocused: false,
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -2446,16 +2438,15 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "dialog",
-              defaultWorkspace: 3,
-              openOnOutput: "HDMI-A-1",
-              openFocusedSet: true,
-              openFocused: false,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "dialog",
+            defaultWorkspace: 3,
+            openOnOutput: "HDMI-A-1",
+            openFocusedSet: true,
+            openFocused: false,
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -2492,21 +2483,20 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "generic-app",
-              defaultWorkspaces: @[2'u32, 3'u32],
-              openOnOutput: "HDMI-A-1",
-              defaultColumnWidthSet: true,
-              defaultColumnWidth: 0.30,
-              defaultWindowWidthSet: true,
-              defaultWindowWidth: 0.40,
-              defaultWindowHeightSet: true,
-              defaultWindowHeight: 0.50,
-              openNamedScratchpad: "files",
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "generic-app",
+            defaultWorkspaces: @[2'u32, 3'u32],
+            openOnOutput: "HDMI-A-1",
+            defaultColumnWidthSet: true,
+            defaultColumnWidth: 0.30,
+            defaultWindowWidthSet: true,
+            defaultWindowWidth: 0.40,
+            defaultWindowHeightSet: true,
+            defaultWindowHeight: 0.50,
+            openNamedScratchpad: "files",
+          )
+        ],
       )
     ).model
     model.applyMsg(
@@ -2555,14 +2545,13 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 3),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "status",
-              openOnAllWorkspacesSet: true,
-              openOnAllWorkspaces: true,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "status",
+            openOnAllWorkspacesSet: true,
+            openOnAllWorkspaces: true,
+          )
+        ],
       )
     ).model
 
@@ -2588,18 +2577,17 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 2),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "app", openOnAllWorkspacesSet: true, openOnAllWorkspaces: true
-            ),
-            WindowRule(
-              appIdMatch: "app",
-              titleMatch: "single",
-              openOnAllWorkspacesSet: true,
-              openOnAllWorkspaces: false,
-            ),
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "app", openOnAllWorkspacesSet: true, openOnAllWorkspaces: true
+          ),
+          WindowRule(
+            appIdMatch: "app",
+            titleMatch: "single",
+            openOnAllWorkspacesSet: true,
+            openOnAllWorkspaces: false,
+          ),
+        ],
       )
     ).model
 
@@ -2656,16 +2644,15 @@ suite "Core Runtime Logic: output sticky scratchpad":
     model.applyConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 1),
-        windowRules:
-          @[
-            WindowRule(appIdMatch: "panel", openOverlay: true),
-            WindowRule(
-              appIdMatch: "panel",
-              titleMatch: "Main",
-              openOverlaySet: true,
-              openOverlay: false,
-            ),
-          ],
+        windowRules: @[
+          WindowRule(appIdMatch: "panel", openOverlay: true),
+          WindowRule(
+            appIdMatch: "panel",
+            titleMatch: "Main",
+            openOverlaySet: true,
+            openOverlay: false,
+          ),
+        ],
       )
     )
     check not model.windowData(winId).get().isOverlay
@@ -2706,14 +2693,13 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 1),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "status",
-              openOnAllWorkspacesSet: true,
-              openOnAllWorkspaces: true,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "status",
+            openOnAllWorkspacesSet: true,
+            openOnAllWorkspaces: true,
+          )
+        ],
       )
     ).model
 
@@ -2735,14 +2721,11 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var dialogModel = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 2),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "child",
-              openOnAllWorkspacesSet: true,
-              openOnAllWorkspaces: true,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "child", openOnAllWorkspacesSet: true, openOnAllWorkspaces: true
+          )
+        ],
       )
     ).model
     dialogModel.applyMsg(
@@ -2764,16 +2747,15 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var plainModel = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 2),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "child",
-              parentedRoleSet: true,
-              parentedRole: ParentedRole.Plain,
-              openOnAllWorkspacesSet: true,
-              openOnAllWorkspaces: true,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "child",
+            parentedRoleSet: true,
+            parentedRole: ParentedRole.Plain,
+            openOnAllWorkspacesSet: true,
+            openOnAllWorkspaces: true,
+          )
+        ],
       )
     ).model
     plainModel.applyMsg(
@@ -2796,14 +2778,13 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 2),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "status",
-              openOnAllWorkspacesSet: true,
-              openOnAllWorkspaces: true,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "status",
+            openOnAllWorkspacesSet: true,
+            openOnAllWorkspaces: true,
+          )
+        ],
       )
     ).model
 
@@ -2851,14 +2832,13 @@ suite "Core Runtime Logic: output sticky scratchpad":
     var model = initRuntimeStateFromConfig(
       Config(
         workspaces: WorkspaceConfig(defaultCount: 2),
-        windowRules:
-          @[
-            WindowRule(
-              appIdMatch: "status",
-              openOnAllWorkspacesSet: true,
-              openOnAllWorkspaces: true,
-            )
-          ],
+        windowRules: @[
+          WindowRule(
+            appIdMatch: "status",
+            openOnAllWorkspacesSet: true,
+            openOnAllWorkspaces: true,
+          )
+        ],
       )
     ).model
 
@@ -2880,3 +2860,56 @@ suite "Core Runtime Logic: output sticky scratchpad":
     check restoredModel.windowData(restoredId).get().isSticky
     check restoredModel.placementForWindowOnTag(restoredModel.tagForSlot(1), restoredId).isSome
     check restoredModel.placementForWindowOnTag(restoredModel.tagForSlot(2), restoredId).isSome
+
+  test "Directional focus crosses to the adjacent output only at the edge":
+    for layout in ["", "i3", "bsp-tree", "frame-tree"]:
+      for crosses in [true, false]:
+        checkpoint(layout & " crosses=" & $crosses)
+        var model = initRuntimeStateFromConfig(
+          Config(
+            layout: LayoutConfig(arrowCrossesOutputs: crosses),
+            workspaces: WorkspaceConfig(defaultCount: 3),
+          )
+        ).model
+        model.addTestOutput(1, "DP-1", 0, 1000, 1000, 1000)
+        model.addTestOutput(2, "DP-2", 1000, 1000, 1000, 1000)
+        model.addTestOutput(3, "DP-3", 0, 0, 1000, 1000)
+        let main = model.outputForExternal(ExternalOutputId(1))
+        let right = model.outputForExternal(ExternalOutputId(2))
+        let above = model.outputForExternal(ExternalOutputId(3))
+
+        proc go(direction: Direction) =
+          model.applyMsg(Msg(kind: MsgKind.CmdFocusDirection, direction: direction))
+
+        model.applyMsg(Msg(kind: MsgKind.CmdFocusOutput, outputTarget: "DP-1"))
+        if layout.len > 0:
+          model.applyMsg(
+            Msg(kind: MsgKind.CmdSetNativeLayout, nativeLayout: nativeLayoutId(layout))
+          )
+        for id in 10'u32 .. 11'u32:
+          model.applyMsg(Msg(kind: MsgKind.WlWindowCreated, windowId: id, appId: "a"))
+          if layout == "frame-tree" and id == 10:
+            model.applyMsg(Msg(kind: MsgKind.CmdFrameSplitHorizontal))
+        check model.activeOutput == main
+
+        model.applyMsg(Msg(kind: MsgKind.CmdFocusWindowById, focusWindowId: 10))
+        go(Direction.DirRight)
+        check model.activeOutput == main
+
+        # The output on the right has no window, and still lets the focus back.
+        go(Direction.DirRight)
+        go(Direction.DirRight)
+        check model.activeOutput == (if crosses: right else: main)
+        go(Direction.DirLeft)
+        check model.activeOutput == main
+
+        go(Direction.DirUp)
+        check model.activeOutput == (if crosses: above else: main)
+        go(Direction.DirDown)
+        check model.activeOutput == main
+
+        # The overview keeps its own edge behaviour.
+        model.applyMsg(Msg(kind: MsgKind.CmdOpenOverview))
+        for _ in 0 .. 3:
+          go(Direction.DirRight)
+        check model.activeOutput == main

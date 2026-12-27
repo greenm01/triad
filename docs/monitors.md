@@ -38,6 +38,8 @@ output {
 
 Layout defines your physical space. It doesn't stretch windows across screens. Every output tiles its own windows.
 
+`focus-output left/right/up/down` moves focus to another monitor. With `layout { arrow-crosses-outputs #true }`, `focus-left/right/up/down` also go on to the monitor on that side when no window is left in that direction. It is off by default.
+
 For complex stacks, use a matrix:
 
 ```kdl
