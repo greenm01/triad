@@ -1007,7 +1007,32 @@ proc focusColumnByStep*(model: var Model, step: int): bool =
     colIdx += step
   false
 
+proc treeWindowAtEdge(model: Model, first: bool): WindowId =
+  ## Tree layouts place windows without regard to the tag's columns, so the
+  ## edge is read from the geometry. The most recently focused window wins a tie.
+  var bestEdge = high(int64)
+  var bestRank = high(int)
+  for candidate in model.visualFocusCandidates():
+    let window = model.windowData(candidate.winId)
+    if window.isNone or window.get().isFloating:
+      continue
+    let edge =
+      if first:
+        int64(candidate.geom.x)
+      else:
+        -(int64(candidate.geom.x) + int64(candidate.geom.w))
+    let rank = model.focusHistoryRank(candidate.winId)
+    if result == NullWindowId or edge < bestEdge or
+        (edge == bestEdge and rank < bestRank):
+      result = candidate.winId
+      bestEdge = edge
+      bestRank = rank
+
 proc focusColumnAtEdge*(model: var Model, first: bool): bool =
+  if model.activeTagUsesFrameTree() or model.activeTagUsesBspTree() or
+      model.activeTagUsesSplitTree():
+    let target = model.treeWindowAtEdge(first)
+    return target != NullWindowId and model.focusWindow(target)
   let tagId = model.activeTag
   let focused = model.focusedOnActiveTag()
   let pos = model.findWindowPosition(tagId, focused)

@@ -1,5 +1,7 @@
+import std/tables
 import tcore_support
 from ../src/core/layout_selection_codec import janetLayoutId
+from ../src/core/native_layout_codec import nativeLayoutId
 
 suite "Core Runtime Logic: navigation layout":
   test "Grid directional focus follows rendered rows":
@@ -195,3 +197,32 @@ suite "Core Runtime Logic: navigation layout":
     check clippedBoxes.windowW == 40
     check clippedBoxes.windowY == -3
     check clippedBoxes.windowH == 36
+
+  test "First and last column follow the layout tree":
+    for layout in ["i3", "bsp-tree", "frame-tree"]:
+      for overview in [false, true]:
+        checkpoint(layout & " overview=" & $overview)
+        var model = directionalModel(LayoutMode.Scroller, count = 3)
+        model.applyMsg(
+          Msg(kind: MsgKind.CmdSetNativeLayout, nativeLayout: nativeLayoutId(layout))
+        )
+        model.focusExternal(3)
+        if layout == "frame-tree":
+          model.applyMsg(Msg(kind: MsgKind.CmdFrameSplitHorizontal))
+        # Now the tree's order and the column order differ.
+        model.applyMsg(Msg(kind: MsgKind.CmdMoveWindowLeft))
+        model.applyMsg(Msg(kind: MsgKind.CmdMoveWindowLeft))
+        if overview:
+          model.applyMsg(Msg(kind: MsgKind.CmdOpenOverview))
+        var left = high(int32)
+        var right = low(int32)
+        var geometry = initTable[uint32, tuple[x, right: int32]]()
+        for instr in model.layoutProjection().instructions:
+          let item = (x: instr.geom.x, right: instr.geom.x + instr.geom.w)
+          geometry[uint32(instr.windowId)] = item
+          left = min(left, item.x)
+          right = max(right, item.right)
+        model.applyMsg(Msg(kind: MsgKind.CmdFocusColumnFirst))
+        check geometry[model.focusedWindowId()].x == left
+        model.applyMsg(Msg(kind: MsgKind.CmdFocusColumnLast))
+        check geometry[model.focusedWindowId()].right == right
