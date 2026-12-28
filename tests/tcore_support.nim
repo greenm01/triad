@@ -1,5 +1,6 @@
 import std/[asyncdispatch, json, options, os, sequtils, strutils, tables, unittest]
 import ../src/config/[apply, parser]
+import ../src/core/defaults
 import
   ../src/core/[
     effects, layout_selection_codec, msg, native_layout_codec, render_visibility,
@@ -62,6 +63,7 @@ proc cameraModel*(): Model =
         animationSpeed: 0.5,
       ),
       workspaces: WorkspaceConfig(defaultCount: 3),
+      janet: JanetConfig(fuelLimit: DefaultJanetFuelLimit),
     )
   ).model
 
