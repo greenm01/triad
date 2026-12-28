@@ -528,7 +528,7 @@ type
     manualWorkspaceOutputTargets*: int
     tagHomeOutputTargets*: int
     tagHomeOutputPinned*: int
-    outputLastActiveSlots*: int
+    tagHomeOutputLost*: int
     groupByWindow*: int
     scratchpadWindows*: int
     namedScratchpads*: int
@@ -569,7 +569,7 @@ type
     autoDefaultWorkspaceOutputs*: Table[TagId, OutputId]
     tagHomeOutputTargets*: Table[TagId, string]
     tagHomeOutputPinned*: HashSet[TagId]
-    outputLastActiveSlots*: Table[string, uint32]
+    tagHomeOutputLost*: HashSet[TagId]
     groupByWindow*: Table[WindowId, GroupId]
     scratchpadWindows*: seq[WindowId]
     namedScratchpads*: Table[string, WindowId]

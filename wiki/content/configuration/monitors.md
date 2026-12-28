@@ -11,7 +11,7 @@ Triad treats each monitor as a distinct output with its own visible workspace. W
 
 Each monitor shows one active workspace. Each workspace remembers its assigned output. Focusing a workspace shows it on its remembered output. Every connected output maintains at least one visible workspace. Empty dynamic workspaces are pruned when you leave them.
 
-Workspaces stay on their assigned monitors unless moved or pinned elsewhere. If a monitor is disconnected, its workspaces fall back to a connected monitor and return once the original monitor reconnects.
+Workspaces stay on their assigned monitors unless moved or pinned elsewhere. If a monitor is disconnected, its workspaces move to a connected monitor and stay there. A monitor you plug in comes up empty.
 
 ## Configuring Outputs
 
@@ -100,7 +100,7 @@ layout {
 
 ## Hotplugging
 
-Triad keeps workspaces and windows managed when monitors are connected or disconnected. When a monitor disappears, its workspaces move to a connected monitor. When the monitor returns, Triad restores the original workspaces.
+Triad keeps workspaces and windows managed when monitors are connected or disconnected. When a monitor disappears, its workspaces move to a connected monitor. When it returns, it shows an empty workspace, and your windows and focus stay where they are. To move a workspace back, use `move-workspace-to-output`. A pinned workspace goes back to its monitor only while it has no windows and is not focused.
 
 Verify your setup with:
 

@@ -2175,37 +2175,113 @@ suite "Core Runtime Logic: output sticky scratchpad":
     check model.workspaceOutput(workspace4) == left
     check model.manualWorkspaceOutputTargets[workspace4] == "DP-3"
 
-  test "Moved workspace restores to reconnected output":
+  test "Reconnected output comes up empty and takes nothing back":
+    for pinned in [false, true]:
+      checkpoint("pinned: " & $pinned)
+      var config = Config(workspaces: WorkspaceConfig(defaultCount: 4))
+      if pinned:
+        config.tagRules = @[
+          TagRule(tagId: 2, openOnOutput: "HDMI-A-1"),
+          TagRule(tagId: 4, openOnOutput: "HDMI-A-1"),
+        ]
+      var model = initRuntimeStateFromConfig(config).model
+      model.addTestOutput(1, "DP-1", 0, 0, 1000, 700)
+      model.addTestOutput(2, "HDMI-A-1", 1000, 0, 800, 600)
+      model.applyMsg(Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 2))
+      if not pinned:
+        model.applyMsg(
+          Msg(kind: MsgKind.CmdMoveWorkspaceToOutput, outputTarget: "HDMI-A-1")
+        )
+      model.applyMsg(
+        Msg(kind: MsgKind.WlWindowCreated, windowId: 5, appId: "a", title: "a")
+      )
+      let used = model.tagForSlot(2)
+      check model.workspaceOutput(used) == model.outputForExternal(ExternalOutputId(2))
+
+      for round in 1 .. 10:
+        checkpoint("round: " & $round)
+        model.applyMsg(Msg(kind: MsgKind.WlOutputRemoved, removedOutputId: 2))
+        let survivor = model.outputForExternal(ExternalOutputId(1))
+        check model.workspaceOutput(used) == survivor
+        check model.activeOutput == survivor
+        check model.outputTags[survivor] == used
+
+        # Opened while the output is away, on a workspace that was empty.
+        if round == 5:
+          model.applyMsg(Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 4))
+          model.applyMsg(
+            Msg(kind: MsgKind.WlWindowCreated, windowId: 6, appId: "b", title: "b")
+          )
+          model.applyMsg(Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 2))
+
+        model.addTestOutput(2, "HDMI-A-1", 1000, 0, 800, 600)
+        let returned = model.outputForExternal(ExternalOutputId(2))
+        let shown = model.outputTags[returned]
+        check not model.tagHasLiveWindows(shown)
+        check model.workspaceOutput(used) == survivor
+        check model.outputTags[survivor] == used
+        check model.activeOutput == survivor
+        check model.activeTag == used
+        if round >= 5:
+          check model.workspaceOutput(model.tagForSlot(4)) == survivor
+          # Focusing it must not send it to its pin either.
+          model.applyMsg(Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 4))
+          check model.activeOutput == survivor
+          model.applyMsg(Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 2))
+        elif pinned:
+          check shown == model.tagForSlot(4)
+        check model.sortedSlots().len <= 5
+        check model.validateInvariants().ok
+
+  test "Pinned workspace keeps its windows on the output that connects later":
+    var model = initRuntimeStateFromConfig(
+      Config(
+        workspaces: WorkspaceConfig(defaultCount: 3),
+        tagRules: @[TagRule(tagId: 2, openOnOutput: "HDMI-A-1")],
+      )
+    ).model
+    model.addTestOutput(1, "DP-1", 0, 0, 1000, 700)
+    model.applyMsg(Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 2))
+    model.applyMsg(
+      Msg(kind: MsgKind.WlWindowCreated, windowId: 5, appId: "a", title: "a")
+    )
+    model.addTestOutput(2, "HDMI-A-1", 1000, 0, 800, 600)
+    check model.workspaceOutput(model.tagForSlot(2)) ==
+      model.outputForExternal(ExternalOutputId(2))
+
+  test "Destroyed workspace leaves no split tree behind":
     var model = initRuntimeStateFromConfig(
       Config(workspaces: WorkspaceConfig(defaultCount: 3))
     ).model
+    model.addTestOutput(1, "DP-1", 0, 0, 1000, 700)
     model.applyMsg(
-      Msg(kind: MsgKind.WlOutputDimensions, outputId: 1, width: 1000, height: 700)
+      Msg(kind: MsgKind.WlWindowCreated, windowId: 5, appId: "a", title: "a")
     )
+    let tagId = model.activeTag
+    check model.addWindowToSplitTree(
+      tagId, model.windowForExternal(ExternalWindowId(5))
+    )
+    check model.destroyTag(tagId)
+    check model.splitRootsByTag.len == 0
+    check model.splitNodeByTagWindow.len == 0
+
+  test "Floating window of a removed output stays in view":
+    var model = initRuntimeStateFromConfig(
+      Config(workspaces: WorkspaceConfig(defaultCount: 3))
+    ).model
+    model.addTestOutput(1, "DP-1", 0, 0, 1000, 700)
+    model.addTestOutput(2, "DP-2", 1000, 0, 1600, 1200)
+    model.applyMsg(Msg(kind: MsgKind.CmdFocusOutput, outputTarget: "DP-2"))
     model.applyMsg(
-      Msg(kind: MsgKind.WlOutputDimensions, outputId: 2, width: 800, height: 600)
+      Msg(kind: MsgKind.WlWindowCreated, windowId: 5, appId: "a", title: "a")
     )
-    model.applyMsg(
-      Msg(kind: MsgKind.WlOutputName, nameOutputId: 2, outputName: "HDMI-A-1")
-    )
-    model.applyMsg(Msg(kind: MsgKind.CmdFocusWorkspaceIndex, workspaceIndex: 2))
-    model.applyMsg(
-      Msg(kind: MsgKind.CmdMoveWorkspaceToOutput, outputTarget: "HDMI-A-1")
-    )
+    model.applyMsg(Msg(kind: MsgKind.CmdToggleFloating))
+    let window = model.windowForExternal(ExternalWindowId(5))
+    check model.setWindowFloatingGeom(window, Rect(x: 2200, y: 800, w: 1100, h: 300))
     model.applyMsg(Msg(kind: MsgKind.WlOutputRemoved, removedOutputId: 2))
-
-    check model.workspaceOutput(model.tagForSlot(2)) == model.primaryOutput
-
-    model.applyMsg(
-      Msg(kind: MsgKind.WlOutputDimensions, outputId: 2, width: 800, height: 600)
-    )
-    model.applyMsg(
-      Msg(kind: MsgKind.WlOutputName, nameOutputId: 2, outputName: "HDMI-A-1")
-    )
-
-    let outputId = model.outputForExternal(ExternalOutputId(2))
-    check model.workspaceOutput(model.tagForSlot(2)) == outputId
-    check model.outputTags[outputId] == model.tagForSlot(2)
+    let shown = model.layoutInstructions()
+    check shown.len == 1
+    check shown[0].geom.fullyWithin(Rect(x: 0, y: 0, w: 1000, h: 700))
 
   test "Window rule open-on-output matches stable output identity":
     var model = initRuntimeStateFromConfig(

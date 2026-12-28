@@ -54,7 +54,7 @@ Windows, columns, and placements live in relationship tables. A window can have 
 
 ## Outputs
 
-Each monitor is an output. Each output has a workspace. We track coordinates globally, but layout stays output-aware. If a monitor disappears, the workspace moves to a connected output. When the monitor returns, the workspace moves back. We use pinning to keep focus where it belongs.
+Each monitor is an output. Each output has a workspace. We track coordinates globally, but layout stays output-aware. If a monitor disappears, the workspace moves to a connected output. A monitor that connects comes up empty, even if it was there before. Its old workspaces stay where they are in use. A pinned workspace goes back only while it has no windows and no focus.
 
 ## IPC and Snapshots
 

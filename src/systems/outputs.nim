@@ -1,5 +1,6 @@
 import std/[algorithm, options, sets, strutils, tables]
 import ../state/engine
+import floating_geometry
 
 proc knownOutputIdentity*(value: string): string =
   result = value.strip()
@@ -103,27 +104,21 @@ proc activeOutputOrPrimary*(model: Model): OutputId =
     return model.activeOutput
   model.primaryOutput
 
-proc restoreWorkspaceOutputsFor*(model: var Model, outputId: OutputId): bool =
-  let outputOpt = model.outputData(outputId)
-  if outputOpt.isNone:
-    return false
-  let output = outputOpt.get()
-  let stableTarget = model.outputStableTarget(outputId, output)
+proc pinnedOutputForTag*(model: Model, tagId: TagId): OutputId =
+  ## The connected output a workspace is pinned to. A workspace that lost its
+  ## output is in use elsewhere while it has windows or the focus, and stays.
+  if not model.tagHomeOutputPinned.contains(tagId):
+    return NullOutputId
+  if model.tagHomeOutputLost.contains(tagId) and
+      (tagId == model.activeTag or model.tagHasNonStickyLiveWindows(tagId)):
+    return NullOutputId
+  model.outputForTarget(model.tagHomeOutputTargets.getOrDefault(tagId, ""))
 
+proc applyPinnedWorkspaces(model: var Model, outputId: OutputId): bool =
   for tagId, _ in model.tagsWithId():
-    let target = model.tagHomeOutputTargets.getOrDefault(tagId, "")
-    if target.len > 0 and model.outputMatchesTarget(outputId, output, target):
+    if model.pinnedOutputForTag(tagId) == outputId:
       result = model.setTagOutput(tagId, outputId) or result
       result = model.clearVisibleTagOutside(tagId, outputId) or result
-
-  let rememberedSlot = model.outputLastActiveSlots.getOrDefault(stableTarget, 0'u32)
-  if rememberedSlot != 0:
-    let tagId = model.tagForSlot(rememberedSlot)
-    if tagId != NullTagId:
-      if outputId == model.activeOutput and tagId != model.activeTag:
-        result = model.setTagOutput(tagId, outputId) or result
-      else:
-        result = model.setOutputTag(outputId, tagId) or result
 
 proc focusStartupOutput*(model: var Model, outputId: OutputId): bool =
   let outputOpt = model.outputData(outputId)
@@ -163,7 +158,7 @@ proc applyStartupOutputFocus*(model: var Model): bool =
 
 proc syncConfiguredOutputState*(model: var Model, outputId: OutputId): bool =
   result = model.applyConfiguredOutputUsable(outputId)
-  result = model.restoreWorkspaceOutputsFor(outputId)
+  result = model.applyPinnedWorkspaces(outputId) or result
   result = model.applyStartupOutputFocus() or result
 
 proc syncPrimaryOutput*(model: var Model) =
@@ -301,6 +296,23 @@ proc setOutputUsableForExternal*(
   discard model.syncPrimaryOutputTag()
   result = model.syncConfiguredOutputState(outputId) or result
 
+proc bringFloatingIntoView(model: var Model, tagId: TagId, outputId: OutputId) =
+  ## Floating positions are global, so they can lie outside the new output.
+  let output = model.outputData(outputId).get()
+  let screen =
+    if output.hasUsable:
+      Rect(x: output.usableX, y: output.usableY, w: output.usableW, h: output.usableH)
+    else:
+      Rect(x: output.x, y: output.y, w: output.w, h: output.h)
+  var moved: seq[tuple[id: WindowId, geom: Rect]] = @[]
+  for winId, win in model.windowsOnTagWithId(tagId):
+    if win.isFloating and not win.parentAutoFloating:
+      let geom = win.floatingGeom.clampToScreen(screen)
+      if geom != win.floatingGeom:
+        moved.add((winId, geom))
+  for entry in moved:
+    discard model.setWindowFloatingGeom(entry.id, entry.geom)
+
 proc removeOutputForExternal*(model: var Model, externalId: ExternalOutputId): bool =
   if externalId == NullExternalOutputId:
     return
@@ -308,24 +320,20 @@ proc removeOutputForExternal*(model: var Model, externalId: ExternalOutputId): b
   if outputId == NullOutputId:
     return
 
-  let outputOpt = model.outputData(outputId)
-  if outputOpt.isSome:
-    let target = model.outputStableTarget(outputId, outputOpt.get())
-    let activeTag = model.outputActiveTag(outputId)
-    let tagOpt = model.tagData(activeTag)
-    if tagOpt.isSome:
-      discard model.rememberOutputSlot(target, tagOpt.get().slot)
-
   var affectedTags: seq[TagId] = @[]
-  for tagId, mappedOutput in model.tagOutputs.pairs:
-    if mappedOutput == outputId:
+  for tagId, _ in model.tagsWithId():
+    if model.tagOutputs.getOrDefault(tagId, NullOutputId) == outputId or
+        model.outputActiveTag(outputId) == tagId:
       affectedTags.add(tagId)
 
+  for tagId in affectedTags:
+    discard model.forgetTagOutput(tagId)
   result = model.destroyOutput(outputId)
   model.syncPrimaryOutput()
   for tagId in affectedTags:
     if model.primaryOutput != NullOutputId:
       discard model.setTagOutput(tagId, model.primaryOutput)
+      model.bringFloatingIntoView(tagId, model.primaryOutput)
   discard model.syncPrimaryOutputTag()
 
   for winId, win in model.windowsWithId():

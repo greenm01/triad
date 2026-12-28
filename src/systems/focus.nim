@@ -44,14 +44,6 @@ proc visibleOutputForTag(model: Model, tagId: TagId): OutputId =
       return outputId
   NullOutputId
 
-proc configuredPinnedOutputForTag(model: Model, tagId: TagId): OutputId =
-  if not model.tagHomeOutputPinned.contains(tagId):
-    return NullOutputId
-  let target = model.tagHomeOutputTargets.getOrDefault(tagId, "")
-  if target.len == 0:
-    return NullOutputId
-  model.outputForTarget(target)
-
 proc learnedOutputForTag(model: Model, tagId: TagId): OutputId =
   let outputId = model.tagOutputs.getOrDefault(tagId, NullOutputId)
   if outputId != NullOutputId and model.hasOutput(outputId):
@@ -86,7 +78,7 @@ proc primaryFallbackOutput(model: Model): OutputId =
 proc workspaceFocusOutputDecision(
     model: Model, tagId: TagId
 ): tuple[outputId: OutputId, reason: string] =
-  result.outputId = model.configuredPinnedOutputForTag(tagId)
+  result.outputId = model.pinnedOutputForTag(tagId)
   if result.outputId != NullOutputId:
     result.reason = "pinned"
     return

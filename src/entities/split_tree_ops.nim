@@ -742,20 +742,6 @@ proc swapWindowsInSplitTree*(
   model.splitNodeByTagWindow[(secondTagId, firstWinId)] = secondNode
   true
 
-proc clearSplitTreeForTag(model: var Model, tagId: TagId) =
-  var nodeIds: seq[SplitNodeId] = @[]
-  for nodeId, _ in model.splitNodesOnTagWithId(tagId):
-    nodeIds.add(nodeId)
-  for nodeId in nodeIds:
-    discard model.splitNodes.delete(nodeId)
-  model.splitRootsByTag.del(tagId)
-  var keys: seq[(TagId, WindowId)] = @[]
-  for key in model.splitNodeByTagWindow.keys:
-    if key[0] == tagId:
-      keys.add(key)
-  for key in keys:
-    model.splitNodeByTagWindow.del(key)
-
 proc syncTagSplitTreeFromPlacement*(model: var Model, tagId: TagId): bool =
   let tagOpt = model.tags.entity(tagId)
   if tagOpt.isNone:

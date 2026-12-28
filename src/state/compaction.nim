@@ -61,7 +61,7 @@ proc compactModelMemory*(model: var Model) =
   model.manualWorkspaceOutputTargets.compactTable()
   model.tagHomeOutputTargets.compactTable()
   model.tagHomeOutputPinned.compactHashSet()
-  model.outputLastActiveSlots.compactTable()
+  model.tagHomeOutputLost.compactHashSet()
   model.groupByWindow.compactTable()
   model.scratchpadWindows = model.scratchpadWindows.compactSeq()
   model.namedScratchpads.compactTable()

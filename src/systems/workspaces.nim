@@ -292,8 +292,7 @@ proc ensureReservedDefaultWorkspaceHomes*(model: var Model): bool =
     if tagId == NullTagId:
       continue
     if model.tagHomeOutputPinned.contains(tagId):
-      let target = model.tagHomeOutputTargets.getOrDefault(tagId, "")
-      let outputId = model.outputForTarget(target)
+      let outputId = model.pinnedOutputForTag(tagId)
       if outputId != NullOutputId:
         result = model.assignWorkspaceHome(tagId, outputId) or result
         if outputs.find(outputId) != -1:
@@ -390,13 +389,6 @@ proc availableTagForOutput*(
       result = model.candidateTagForOutputSlot(slot, outputId, excludeTag)
       if result != NullTagId:
         return
-
-  let output = model.outputData(outputId).get()
-  let stableTarget = model.outputStableTarget(outputId, output)
-  let rememberedSlot = model.outputLastActiveSlots.getOrDefault(stableTarget, 0'u32)
-  result = model.candidateTagForOutputSlot(rememberedSlot, outputId, excludeTag)
-  if result != NullTagId:
-    return
 
   for slot in model.sortedSlots():
     let tagId = model.tagForSlot(slot)

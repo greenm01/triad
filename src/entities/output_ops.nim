@@ -251,6 +251,7 @@ proc setTagHomeOutput*(
     model.tagHomeOutputPinned.incl(tagId)
   else:
     model.tagHomeOutputPinned.excl(tagId)
+  model.tagHomeOutputLost.excl(tagId)
   oldTarget != normalized or oldPinned != pinned
 
 proc clearTagHomeOutput*(model: var Model, tagId: TagId): bool =
@@ -260,15 +261,16 @@ proc clearTagHomeOutput*(model: var Model, tagId: TagId): bool =
     )
   model.tagHomeOutputTargets.del(tagId)
   model.tagHomeOutputPinned.excl(tagId)
+  model.tagHomeOutputLost.excl(tagId)
 
-proc rememberOutputSlot*(model: var Model, target: string, slot: uint32): bool =
-  let normalized = target.strip()
-  if normalized.len == 0 or slot == 0:
-    return false
-  if model.outputLastActiveSlots.getOrDefault(normalized, 0'u32) == slot:
-    return false
-  model.outputLastActiveSlots[normalized] = slot
-  true
+proc forgetTagOutput*(model: var Model, tagId: TagId): bool =
+  ## The output of this workspace went away. Only a configured pin outlasts it.
+  result = model.clearTagOutput(tagId)
+  result = model.clearManualWorkspaceOutputTarget(tagId) or result
+  if model.tagHomeOutputPinned.contains(tagId):
+    model.tagHomeOutputLost.incl(tagId)
+  else:
+    result = model.clearTagHomeOutput(tagId) or result
 
 proc destroyOutput*(model: var Model, outputId: OutputId): bool =
   let outputOpt = model.outputs.entity(outputId)

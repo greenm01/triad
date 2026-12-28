@@ -6,7 +6,7 @@ Triad treats every monitor as its own world. Windows live in their output. We do
 
 Each monitor shows one workspace. That workspace remembers where it belongs. Focus a workspace, and Triad takes you to its assigned monitor. Every connected screen must show something. If you leave an empty workspace, we prune it.
 
-Workspaces stay put. Unplug a monitor, and its windows move to a connected screen. Plug it back in, and they return home.
+Workspaces stay put. Unplug a monitor, and its workspaces move to a connected screen at once. Plug one in, and it comes up empty. Nothing moves back on its own.
 
 Triad always finds a place for your workspaces. Even if you don't configure enough, we’ll spread them across your screens. We start at workspace 1 on your primary monitor and fill the rest. We prefer left over right.
 
@@ -63,7 +63,7 @@ We validate everything. If a property isn't supported, we reject it. We don't gu
 
 ## Hotplugging
 
-Connect or disconnect at will. Triad manages the chaos. Windows move when screens die and return when they live again.
+Connect or disconnect at will. Triad manages the chaos. Workspaces move when screens die and stay where you use them.
 
 Check your work:
 ```sh

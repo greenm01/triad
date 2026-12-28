@@ -39,7 +39,7 @@ workspace-rules {
 | :--- | :--- | :--- |
 | `name` | `String` | Display name for the workspace. |
 | `default-layout` | `String` | Layout to use when the workspace is active. |
-| `open-on-output` | `String` | Pin the workspace to a specific monitor. |
+| `open-on-output` | `String` | Pin the workspace to a specific monitor. If that monitor is unplugged while the workspace is in use, the workspace stays where it moved to. |
 
 Focusing a pinned workspace moves focus to its assigned output.
 
@@ -71,6 +71,6 @@ Targets can be directions (`left`, `right`, `up`, `down`) or output names (`DP-2
 
 ## Workspaces Across Monitors
 
-Each monitor shows one active workspace. Every connected output maintains at least one visible workspace. When a monitor disconnects, its workspaces fall back to a connected monitor and return once the original monitor reconnects.
+Each monitor shows one active workspace. Every connected output maintains at least one visible workspace. When a monitor disconnects, its workspaces move to a connected monitor and stay there. A monitor you plug in shows an empty workspace.
 
 For output configuration, see [Monitors](@/configuration/monitors.md).
